@@ -108,10 +108,10 @@
         const w = hit && words[hit[0]], p = hit && hit[1], odds = p < 0.01 ? "Under 1" : p > 0.99 ? "Over 99" : Math.round(100 * p);
         return `<div><p>${title}</p>${w ? `<b lang="zh-CN">${esc(w[0])}</b> ${esc(w[1])}<span>${esc(w[2])}</span>${p === undefined ? "" : `<small>${doubt ? `${doubt}, at ${odds.toString().toLowerCase()}%` : `${odds}% chance you know it`}</small>`}` : `<span>None in this level yet</span>`}</div>`;
       };
-      tip.innerHTML = cell("A word you confirmed you know", said(true))
-        + cell("A word we suspect you will know", likely, likely && likely[1] < 0.5 ? "Unlikely, but the best bet here" : "")
-        + cell("A word we suspect you don't know", unlikely, unlikely && unlikely[1] >= 0.5 ? "You may know it, but it's the least sure here" : "")
-        + cell("A word you confirmed you don't know", said(false));
+      tip.innerHTML = cell("Confirmed Known", said(true))
+        + cell("Probably know", likely, likely && likely[1] < 0.5 ? "Unlikely, but the best bet here" : "")
+        + cell("Probably unknown", unlikely, unlikely && unlikely[1] >= 0.5 ? "You may know it, but it's the least sure here" : "")
+        + cell("Confirmed Unknown", said(false));
       tip.hidden = false;
       // Below the bar, or above it when the window ends first.
       const at = row.getBoundingClientRect(), tall = tip.offsetHeight, up = at.bottom + tall + 8 > innerHeight && at.top > tall + 8;
