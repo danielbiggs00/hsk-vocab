@@ -1,0 +1,127 @@
+{
+  const $ = id => document.getElementById(id), app = $("app");
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const DRAFT = "hsk-word-estimator-draft"; // {id, at, more, answers: [[hanzi, 1|0]]}
+  const GRID = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M1 1h98v98H1zM50 1v98M1 50h98" vector-effect="non-scaling-stroke"/></svg>';
+  let est, words, at, view = "load", card = -1, open = false, test = null, store = null, past = [], saveNote = "";
+
+  const paper = hanzi => { const cs = [...hanzi]; return `<div class="cells" style="--n:${cs.length}" lang="zh-CN">${cs.map(c => `<div class="cell">${GRID}<span>${esc(c)}</span></div>`).join("")}</div>`; };
+  const num = n => n.toLocaleString("en-US");
+  const near = n => n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 50) * 50;
+  const limit = () => 60 + test.more * 20;
+
+  const keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ ...test, answers: est.answers.map(([w, k]) => [words[w][0], k ? 1 : 0]) })); } catch {} };
+
+  function begin() { est.reset(); test = { id: "t" + Date.now(), at: Date.now(), more: 0 }; deal(); }
+  function deal() { card = est.next(); open = false; view = "test"; draw(); }
+
+  function reply(known) {
+    est.answer(card, known); keep();
+    if (test.more ? est.answers.length >= limit() : est.done()) finish(); else deal();
+  }
+  function finish() { view = "result"; draw(); save(); scrollTo(0, 0); }
+
+  function press(yes) {
+    if (view !== "test") return;
+    if (!open && yes) { open = true; draw(); } else reply(open && yes);
+  }
+
+  function draw() {
+    const n = est.answers.length, testing = view === "test";
+    $("count").textContent = testing ? `Card ${n + 1}` : "";
+    $("undo").hidden = !testing || !(n || open);
+    $("finish").hidden = !testing || n < 15;
+    $("missed").hidden = view !== "result";
+    $("history").hidden = testing || !past.length;
+    if (view === "start") {
+      app.innerHTML = `<div class="start">${paper("朋友")}<h2>How many words do you know?</h2>
+        <p>You will see one word at a time. If you think you know it, check yourself against the pinyin and meaning. Most tests take 30 to 60 cards.</p>
+        <button class="main" id="go">Start the test</button><p>On a keyboard, press the right arrow for yes and the left arrow for no.</p></div>`;
+      $("go").onclick = begin;
+    } else if (testing) {
+      const w = words[card], last = n ? est.answers[n - 1] : null, l = last && words[last[0]];
+      app.innerHTML = `<div class="test">${paper(w[0])}
+        <div class="back" aria-live="polite">${open ? `<p class="py">${esc(w[1])}</p><p class="en">${esc(w[2])}</p>` : `<p class="en">Do you know this word?</p>`}</div>
+        <div class="two"><button id="no">${open ? "I was wrong" : "No"}</button><button id="yes" class="main">${open ? "I was right" : "Yes, check me"}</button></div>
+        <p class="prev">${l && !last[1] ? `Last word: <b lang="zh-CN">${esc(l[0])}</b> ${esc(l[1])}, ${esc(l[2])}` : ""}</p></div>`;
+      $("no").onclick = () => press(false); $("yes").onclick = () => press(true);
+    } else if (view === "result") {
+      const r = est.result(), c = est.characters(), missed = est.answers.filter(a => !a[1]).map(a => words[a[0]]);
+      const order = r.mix > 0.7 ? "What you know follows HSK order more than everyday frequency." : r.mix < 0.3 ? "What you know follows everyday frequency more than HSK order." : "";
+      app.innerHTML = `<div class="res"><div><p>You know about</p><p class="num">${num(near(r.words))}</p>
+        <p class="lead">of the ${num(words.length)} HSK words, most likely between ${num(near(r.low))} and ${num(near(r.high))}. Those words use about ${num(near(c.known))} different characters.</p>
+        <p style="margin:12px 0 20px">Based on ${n} cards. ${order}</p>
+        <div class="acts"><button class="main" id="more">Answer 20 more to sharpen it</button><button id="again">New test</button></div>
+        <p id="saved" role="status" style="margin-top:12px;font-size:15px">${esc(saveNote)}</p></div>
+        <div><h2>Estimated words known, by HSK level</h2>${r.levels.map(l => `<div class="lv"><span>${l.level === 7 ? "7–9" : l.level}</span><div class="bar"><i style="width:${100 * l.known / l.size}%"></i></div><span>${num(Math.round(l.known))} of ${num(l.size)}</span></div>`).join("")}</div></div>`;
+      $("more").onclick = () => { test.more = Math.ceil((n + 20 - 60) / 20 * 100) / 100; keep(); deal(); scrollTo(0, 0); };
+      $("again").onclick = () => { saveNote = ""; begin(); };
+      $("missList").innerHTML = missed.map(w => `<li><b lang="zh-CN">${esc(w[0])}</b>${esc(w[1])}<span>${esc(w[2])}</span></li>`).join("");
+      $("missed").hidden = !missed.length;
+    }
+  }
+
+  function drawPast() {
+    $("pastList").innerHTML = past.map(p => `<li><b>${num(near(+p.words))}</b><span>${num(near(+p.low))} to ${num(near(+p.high))}, from ${num(+p.cards)} cards on ${esc(new Date(+p.at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }))}</span><button class="link" data-id="${esc(p.id)}">Remove</button></li>`).join("");
+    $("history").hidden = view === "test" || !past.length;
+  }
+  $("pastList").onclick = async e => {
+    const b = e.target.closest("button"); if (!b || !store) return;
+    if (b.textContent === "Remove") { b.textContent = "Really remove?"; return; }
+    b.disabled = true;
+    try { await store.db.doc(`${store.path}/${b.dataset.id}`).delete(); past = past.filter(p => p.id !== b.dataset.id); drawPast(); }
+    catch { b.disabled = false; b.textContent = "Could not remove. Try again"; }
+  };
+
+  async function save() {
+    const say = t => { saveNote = t; if ($("saved")) $("saved").textContent = t; };
+    if (!store) return say("This result is kept on this device only, because saving is not available here.");
+    const r = est.result(), id = test.id;
+    const doc = { at: test.at, words: Math.round(r.words), low: Math.round(r.low), high: Math.round(r.high), characters: Math.round(est.characters().known),
+      cards: est.answers.length, levels: r.levels.map(l => Math.round(l.known)), answers: JSON.stringify(est.answers.map(([w, k]) => [words[w][0], k ? 1 : 0])) };
+    say("Saving…");
+    try {
+      await store.db.doc(`${store.path}/${id}`).set(doc);
+      past = [{ id, ...doc }, ...past.filter(p => p.id !== id)].sort((a, b) => b.at - a.at); drawPast(); say("Saved to your past results.");
+    } catch { say("Could not save this result. It is still kept on this device."); }
+  }
+
+  async function connect() {
+    try {
+      const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+      const id = db && user && await user.id(); if (!id) return;
+      const path = `data/users/${id}`, snap = await db.collection(path).get();
+      past = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.at - a.at);
+      store = { db, path }; drawPast();
+      if (view === "result") save();
+    } catch {}
+  }
+
+  $("undo").onclick = () => {
+    if (open) { open = false; return draw(); }
+    const w = est.undo(); if (w === null) return;
+    keep(); card = w; draw();
+  };
+  $("finish").onclick = finish;
+  addEventListener("keydown", e => {
+    if (view !== "test" || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "ArrowRight") press(true); else if (e.key === "ArrowLeft") press(false); else return;
+    e.preventDefault();
+  });
+
+  (async () => {
+    try {
+      const res = await fetch("words.json"); if (!res.ok) throw 0;
+      words = await res.json();
+    } catch { $("load").textContent = "The word list did not load. Reload the page to try again."; return; }
+    await new Promise(r => setTimeout(r, 30));
+    est = new Estimator(words); at = new Map(words.map((w, i) => [w[0], i]));
+    let d = null; try { d = JSON.parse(localStorage.getItem(DRAFT)); } catch {}
+    if (d && Array.isArray(d.answers) && d.answers.length) {
+      test = { id: d.id, at: d.at, more: d.more || 0 };
+      for (const [h, k] of d.answers) if (at.has(h)) est.answer(at.get(h), !!k);
+      if (test.more ? est.answers.length >= limit() : est.done()) { view = "result"; draw(); } else deal();
+    } else { view = "start"; draw(); }
+    connect();
+  })();
+}

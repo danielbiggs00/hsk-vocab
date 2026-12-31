@@ -12,3 +12,14 @@
 To change related words: edit `related/*.tsv`, then run `python add_related.py` and `python build.py`.
 
 Fetch a batch from `https://raw.githubusercontent.com/danielbiggs00/hsk-vocab/main/batches/<n>.json`.
+
+## Word estimator (`estimator/`)
+
+A web page that estimates how many of the 10,896 HSK 3.0 words someone knows, testing whole words instead of single characters.
+
+- `index.html`, `app.js`: the page. `estimator.js`: the statistics, with no page code.
+- `words.json`: `[hanzi, pinyin, meaning, level, frequency]` per word. Level 7 means levels 7 to 9. Frequency is the Zipf scale times 100.
+- `build_words.py`: rebuilds `words.json`; its header lists the three inputs. It needs `pip install msgpack`.
+- `test_estimator.js`: simulated learners take the test. Run `node test_estimator.js 40`.
+
+Frequencies come from [wordfreq](https://pypi.org/project/wordfreq/) (CC BY-SA 4.0), which includes the freely available SUBTLEX-CH (Cai & Brysbaert, 2010). Meanings outside levels 1 to 4 come from [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (CC BY-SA 4.0), so `words.json` is under CC BY-SA 4.0 too.

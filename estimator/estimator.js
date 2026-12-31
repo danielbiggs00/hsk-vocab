@@ -1,0 +1,153 @@
+/* Adaptive vocabulary estimator (no page code here, so Node can test it).
+ *
+ * Every word gets two positions in the list: one if words were learned in HSK order, one if they were
+ * learned in order of real-world frequency. A learner is described by three unknowns:
+ *   reach  how far down the list they have got
+ *   mix    whether their knowledge follows HSK order (1), frequency (0) or something between
+ *   edge   how sharply knowledge drops off past that point
+ * The chance of knowing a word is a logistic curve in log position. We keep a probability for every
+ * combination of the unknowns, update it after each answer (Bayes), and ask next the word whose answer
+ * is expected to narrow the estimated total the most.
+ */
+(function (root) {
+  const REACH = [], MIX = [0, 0.25, 0.5, 0.75, 1], EDGE = [1, 1.8, 3, 5, 9, 16];
+  const TRUST = 0.6; // count each answer as 60% of one, since no learner fits the curve exactly
+  for (let x = 3.2; x < 10.6; x += 0.12) REACH.push(x);
+  const TOP = 0.985, LOW = 0.0005; // even known-level words get missed; odd rare words are known
+  const pos = rank => Math.log(rank + 50);
+
+  class Estimator {
+    /** words: [hanzi, pinyin, meaning, level, frequency][]; random: () => 0..1 */
+    constructor(words, random) {
+      this.words = words;
+      this.random = random || Math.random;
+      const n = words.length, idx = [...words.keys()];
+      this.byLevel = new Float64Array(n);
+      this.byFreq = new Float64Array(n);
+      idx.sort((a, b) => words[b][4] - words[a][4] || a - b).forEach((w, r) => { this.byFreq[w] = pos(r + 1); });
+      // Words of one level share one position, its middle: nobody learns a level in a known order.
+      this.levels = Math.max(...words.map(w => w[3]));
+      let start = 0;
+      for (let l = 1; l <= this.levels; l++) {
+        const own = idx.filter(w => words[w][3] === l);
+        for (const w of own) this.byLevel[w] = pos(start + own.length / 2);
+        start += own.length;
+      }
+      this.grid = [];
+      for (const reach of REACH) for (const mix of MIX) for (const edge of EDGE) this.grid.push({ reach, mix, edge });
+      // Expected words known, per level, for each combination.
+      this.total = new Float64Array(this.grid.length);
+      this.perLevel = this.grid.map((g, k) => {
+        const out = new Float64Array(this.levels + 1);
+        for (let w = 0; w < n; w++) out[words[w][3]] += this.chance(w, g);
+        this.total[k] = out.reduce((a, b) => a + b, 0);
+        return out;
+      });
+      this.logTotal = this.total.map(t => Math.log(t + 30));
+      this.reset();
+    }
+
+    reset() {
+      this.answers = [];
+      this.asked = new Set();
+      this.post = new Float64Array(this.grid.length).fill(1 / this.grid.length);
+    }
+
+    chance(w, g) {
+      const x = g.mix * this.byLevel[w] + (1 - g.mix) * this.byFreq[w];
+      return LOW + (TOP - LOW) / (1 + Math.exp(g.edge * (x - g.reach)));
+    }
+
+    answer(w, known) {
+      this.answers.push([w, known]);
+      this.asked.add(w);
+      this._update(w, known);
+    }
+
+    undo() {
+      const last = this.answers.pop();
+      if (!last) return null;
+      const keep = this.answers;
+      this.reset();
+      for (const [w, k] of keep) this.answer(w, k);
+      return last[0];
+    }
+
+    _update(w, known) {
+      let sum = 0;
+      for (let k = 0; k < this.post.length; k++) {
+        const p = this.chance(w, this.grid[k]);
+        sum += this.post[k] *= Math.pow(known ? p : 1 - p, TRUST);
+      }
+      for (let k = 0; k < this.post.length; k++) this.post[k] /= sum;
+    }
+
+    /** Index of the next word: the one of 120 random candidates expected to narrow the total most. */
+    next() {
+      const live = [];
+      for (let k = 0; k < this.post.length; k++) if (this.post[k] > 1e-5) live.push(k);
+      let best = -1, bestVar = Infinity;
+      // Every fourth card is only roughly at the learner's edge, to catch gaps the curve does not expect.
+      const loose = this.answers.length % 4 === 3;
+      for (let i = 0; i < 120; i++) {
+        // Half the candidates come from common words, so beginners get enough suitable ones.
+        const r = this.random();
+        const w = Math.floor((i % 2 ? r * r * r : r) * this.words.length);
+        if (this.asked.has(w)) continue;
+        let a = 0, a1 = 0, a2 = 0, b = 0, b1 = 0, b2 = 0;
+        for (const k of live) {
+          const p = this.chance(w, this.grid[k]), q = this.post[k], t = this.logTotal[k];
+          const y = q * p, m = q - y;
+          a += y; a1 += y * t; a2 += y * t * t;
+          b += m; b1 += m * t; b2 += m * t * t;
+        }
+        if (loose && a > 0.1 && a < 0.9) return w;
+        const v = (a > 1e-9 ? a2 - a1 * a1 / a : 0) + (b > 1e-9 ? b2 - b1 * b1 / b : 0);
+        if (v < bestVar) { bestVar = v; best = w; }
+      }
+      return best;
+    }
+
+    /** {words, low, high, levels: [{level, known, size}], mix}; low..high holds the total with 90% belief. */
+    result() {
+      const order = [...this.post.keys()].sort((a, b) => this.total[a] - this.total[b]);
+      const at = q => { let s = 0; for (const k of order) if ((s += this.post[k]) >= q) return this.total[k]; return this.total[order[order.length - 1]]; };
+      let mean = 0, mix = 0;
+      const lv = new Float64Array(this.levels + 1);
+      this.post.forEach((p, k) => {
+        mean += p * this.total[k]; mix += p * this.grid[k].mix;
+        for (let l = 1; l <= this.levels; l++) lv[l] += p * this.perLevel[k][l];
+      });
+      const size = new Array(this.levels + 1).fill(0);
+      for (const w of this.words) size[w[3]]++;
+      const levels = [];
+      for (let l = 1; l <= this.levels; l++) levels.push({ level: l, known: lv[l], size: size[l] });
+      return { words: mean, low: at(0.05), high: at(0.95), levels, mix };
+    }
+
+    /** Expected number of different characters met in the words known. */
+    characters() {
+      const uses = new Map();
+      this.words.forEach((w, i) => { for (const c of new Set(w[0])) if (/\p{Script=Han}/u.test(c)) (uses.get(c) || uses.set(c, []).get(c)).push(i); });
+      const top = [...this.post.keys()].sort((a, b) => this.post[b] - this.post[a]).slice(0, 60);
+      let sum = 0, weight = 0;
+      for (const k of top) {
+        const p = this.words.map((_, i) => 1 - this.chance(i, this.grid[k]));
+        let n = 0;
+        for (const list of uses.values()) { let none = 1; for (const i of list) none *= p[i]; n += 1 - none; }
+        sum += this.post[k] * n; weight += this.post[k];
+      }
+      return { known: sum / weight, of: uses.size };
+    }
+
+    /** Stop once the 90% range is within 12% of the estimate (or 25 words) either way. */
+    done(min = 25, max = 60) {
+      const n = this.answers.length;
+      if (n < min) return false;
+      const r = this.result();
+      return n >= max || (r.high - r.low) / 2 <= Math.max(25, 0.12 * r.words);
+    }
+  }
+  root.Estimator = Estimator;
+  if (typeof module !== "undefined") module.exports = Estimator;
+})(typeof self !== "undefined" ? self : globalThis);
