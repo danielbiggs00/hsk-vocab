@@ -34,40 +34,47 @@
   }
   function finish() { view = "result"; draw(); save(); scrollTo(0, 0); }
 
-  function press(yes) {
-    if (view !== "test") return;
-    if (!open && yes) { open = true; draw(); } else reply(open && yes);
+  function peek() { open = !open; draw(); }
+
+  // Takes back the last answer; press again to go further back. Also works from the result.
+  function back() {
+    const last = est.answers[est.answers.length - 1]; if (!last) return;
+    card = est.undo(); open = false; view = "test"; keep(); draw();
+    const word = document.querySelector(".word"), side = last[1] ? 1 : -1;
+    if (word.animate && !matchMedia("(prefers-reduced-motion:reduce)").matches)
+      word.animate([{ opacity: 0, transform: `translateX(${side * 160}px) rotate(${side * 6}deg)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
   }
 
   function draw() {
     const n = est.answers.length, testing = view === "test";
     $("count").textContent = testing ? `Card ${n + 1}` : "";
-    $("undo").hidden = !testing || !(n || open);
     $("finish").hidden = !testing || n < 15;
     $("missed").hidden = view !== "result";
     $("history").hidden = testing || !past.length;
     if (view === "start") {
       app.innerHTML = `<div class="start">${paper("朋友")}<h2>How many words do you know?</h2>
-        <p>You will see one word at a time. If you think you know it, check yourself against the pinyin and meaning. Most tests take 30 to 60 cards.</p>
-        <button class="main" id="go">Start the test</button><p>On a keyboard, press the right arrow for yes and the left arrow for no.</p></div>`;
+        <p>You will see one word at a time. Say whether you know it, and show the definition first if you are not sure. Most tests take 30 to 60 cards.</p>
+        <button class="main" id="go">Start the test</button><p>On a keyboard: right arrow for yes, left arrow for no, space for the definition, Q to go back.</p></div>`;
       $("go").onclick = begin;
     } else if (testing) {
       const w = words[card], last = n ? est.answers[n - 1] : null, l = last && words[last[0]];
       app.innerHTML = `<div class="test">${paper(w[0])}
         <div class="back" aria-live="polite">${open ? `<p class="py">${esc(w[1])}</p><p class="en">${esc(w[2])}</p>` : `<p class="en">Do you know this word?</p>`}</div>
-        <div class="two"><button id="no">${open ? "I was wrong" : "No"}</button><button id="yes" class="main">${open ? "I was right" : "Yes, check me"}</button></div>
-        <p class="prev">${l && !last[1] ? `Last word: <b lang="zh-CN">${esc(l[0])}</b> ${esc(l[1])}, ${esc(l[2])}` : ""}</p></div>`;
-      $("no").onclick = () => press(false); $("yes").onclick = () => press(true);
+        <div class="three"><button id="no">No</button><button id="peek" aria-expanded="${open}">${open ? "Hide" : "Show"} definition<kbd>Space</kbd></button><button id="yes" class="main">Yes</button></div>
+        ${l ? `<button id="back" class="prev"><span>Last word: <b lang="zh-CN">${esc(l[0])}</b> ${esc(l[1])}, ${esc(l[2])}</span><u>Undo “${last[1] ? "Yes" : "No"}”</u><kbd>Q</kbd></button>` : `<div class="prev"></div>`}</div>`;
+      $("no").onclick = () => reply(false); $("yes").onclick = () => reply(true); $("peek").onclick = peek;
+      if (l) $("back").onclick = back;
     } else if (view === "result") {
       const r = est.result(), c = est.characters(), missed = est.answers.filter(a => !a[1]).map(a => words[a[0]]);
       const order = r.mix > 0.7 ? "What you know follows HSK order more than everyday frequency." : r.mix < 0.3 ? "What you know follows everyday frequency more than HSK order." : "";
       app.innerHTML = `<div class="res"><div><p>You know about</p><p class="num">${num(near(r.words))}</p>
         <p class="lead">of the ${num(words.length)} HSK words, most likely between ${num(near(r.low))} and ${num(near(r.high))}. Those words use about ${num(near(c.known))} different characters.</p>
         <p style="margin:12px 0 20px">Based on ${n} cards. ${order}</p>
-        <div class="acts"><button class="main" id="more">Answer 20 more to sharpen it</button><button id="again">New test</button></div>
+        <div class="acts"><button class="main" id="more">Answer 20 more to sharpen it</button><button id="again">New test</button><button id="back" class="link">Undo last answer</button></div>
         <p id="saved" role="status" style="margin-top:12px;font-size:15px">${esc(saveNote)}</p></div>
         <div><h2>Estimated words known, by HSK level</h2>${r.levels.map(l => `<div class="lv"><span>${l.level === 7 ? "7–9" : l.level}</span><div class="bar"><i style="width:${100 * l.known / l.size}%"></i></div><span>${num(Math.round(l.known))} of ${num(l.size)}</span></div>`).join("")}</div></div>`;
       $("more").onclick = () => { test.more = Math.ceil((n + 20 - 60) / 20 * 100) / 100; keep(); deal(); scrollTo(0, 0); };
+      $("back").onclick = back;
       $("again").onclick = () => { saveNote = ""; begin(); };
       $("missList").innerHTML = missed.map(w => `<li><b lang="zh-CN">${esc(w[0])}</b>${esc(w[1])}<span>${esc(w[2])}</span></li>`).join("");
       $("missed").hidden = !missed.length;
@@ -110,15 +117,15 @@
     } catch {}
   }
 
-  $("undo").onclick = () => {
-    if (open) { open = false; return draw(); }
-    const w = est.undo(); if (w === null) return;
-    keep(); card = w; draw();
-  };
   $("finish").onclick = finish;
   addEventListener("keydown", e => {
-    if (view !== "test" || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === "ArrowRight") press(true); else if (e.key === "ArrowLeft") press(false); else return;
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || !est) return;
+    const testing = view === "test"; // e.code also works while a Chinese keyboard is on
+    if (e.code === "KeyQ" && (testing || view === "result")) back();
+    else if (testing && e.code === "ArrowRight") reply(true);
+    else if (testing && e.code === "ArrowLeft") reply(false);
+    else if (testing && e.code === "Space") peek();
+    else return;
     e.preventDefault();
   });
 
