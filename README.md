@@ -12,3 +12,13 @@
 To change related words: edit `related/*.tsv`, then run `python add_related.py` and `python build.py`.
 
 Fetch a batch from `https://raw.githubusercontent.com/danielbiggs00/hsk-vocab/main/batches/<n>.json`.
+
+## Flashcard page
+
+`flashcards/` is a web page that teaches the same words with spaced repetition (FSRS). A word starts as a reading card. Once FSRS expects it to be remembered for a week, the card turns around: it shows the pinyin and meaning, and the characters are drawn stroke by stroke, three times over a silhouette and then from memory. The page is published as a Claude artifact, which is a copy: publish it again after the word list changes.
+
+- `index.html`, `app.js`: the page. It loads ts-fsrs and Hanzi Writer from jsDelivr.
+- `words.json`, `chars.json`, `strokes/`: built by `python build_flashcards.py` from the CSV. Progress is saved by word id (the first item of each row), so the ids of existing words must not change.
+- If a new word uses a character without stroke data, unpack the `hanzi-writer-data` npm package and pass its folder: `python build_flashcards.py path/to/package`.
+
+`flashcards/strokes/*.json` is hanzi-writer-data 2.0.1 regrouped into files of 50 characters on 2026-12-31. It derives from Arphic fonts under the Arphic Public License, see `flashcards/strokes/ARPHICPL.TXT`.
