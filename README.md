@@ -17,7 +17,7 @@ Fetch a batch from `https://raw.githubusercontent.com/danielbiggs00/hsk-vocab/ma
 
 `flashcards/` is a web page that teaches the same words with spaced repetition (FSRS). A word starts as a reading card. Once FSRS expects it to be remembered for a week, the card turns around: it shows the pinyin and meaning, and the characters are drawn stroke by stroke, three times over a silhouette and then from memory. The page is published as a Claude artifact, which is a copy: publish it again after the word list changes.
 
-- `index.html`, `app.js`: the page. It loads ts-fsrs and Hanzi Writer from jsDelivr.
+- `index.html`, `app.js`: the page. `lib/` holds ts-fsrs and Hanzi Writer, both MIT.
 - `words.json`, `chars.json`, `strokes/`: built by `python build_flashcards.py` from the CSV. Progress is saved by word id (the first item of each row), so the ids of existing words must not change.
 - If a new word uses a character without stroke data, unpack the `hanzi-writer-data` npm package and pass its folder: `python build_flashcards.py path/to/package`.
 
