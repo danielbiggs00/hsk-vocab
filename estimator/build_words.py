@@ -110,7 +110,7 @@ def gloss(hw, prons, main_only=False):
             if re.match(r"CL:|(also|Taiwan) pr\b", d) and len(e["english"]) > 1: continue
             d = re.sub(r"\s*\(CL:[^)]*\)", "", d)
             tier = 3 if OLD.search(d) else 2 if name else 1 if RARE.search(d) else 0
-            senses.append((tier, k + (4 if main and not stems(d) & main else 0), len(senses), d))
+            senses.append((tier, k + ((4 if k else 1.5) if main and not stems(d) & main else 0), len(senses), d))
     senses.sort()
     if main_only and (not senses or senses[0][0]): return ""
     senses = [x for x in senses if x[0] == senses[0][0]]
