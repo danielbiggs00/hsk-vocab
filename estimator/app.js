@@ -79,13 +79,53 @@
         <p style="margin:16px 0 20px">Based on ${n} cards. ${order}</p>
         <div class="acts"><button class="main" id="more">${ready ? "Answer 20 more to sharpen it" : "Estimate my hanzi too"}</button><button id="again">New test</button><button id="back" class="link">Undo last answer</button></div>
         <p id="saved" role="status" style="margin-top:12px;font-size:15px">${esc(saveNote)}</p></div>
-        <div><h2>Estimated words known, by HSK level</h2>${r.levels.map(l => `<div class="lv"><span>${l.level === 7 ? "7–9" : l.level}</span><div class="bar"><i style="width:${100 * l.known / l.size}%"></i><b style="left:${100 * l.low / l.size}%;width:${100 * (l.high - l.low) / l.size}%"></b></div><span>${num(Math.round(l.known))} of ${num(l.size)}<small>${num(Math.round(l.low))} to ${num(Math.round(l.high))}</small></span></div>`).join("")}<p class="key">The line on each bar is the likely range. The true number should fall inside it about 9 times in 10.</p></div></div>`;
+        <div><h2>Estimated words known, by HSK level</h2><div class="lvs" id="lvs">${r.levels.map(l => `<div class="lv" data-l="${l.level}" tabindex="0" role="button" aria-expanded="false" aria-controls="tip"><span>${l.level === 7 ? "7–9" : l.level}</span><div class="bar"><i style="width:${100 * l.known / l.size}%"></i><b style="left:${100 * l.low / l.size}%;width:${100 * (l.high - l.low) / l.size}%"></b></div><span>${num(Math.round(l.known))} of ${num(l.size)}<small>${num(Math.round(l.low))} to ${num(Math.round(l.high))}</small></span></div>`).join("")}<div id="tip" role="status" hidden></div></div><p class="key">The line on each bar is the likely range. The true number should fall inside it about 9 times in 10. Hover over a bar, or tap it, for example words.</p></div></div>`;
       $("more").onclick = () => { test.until = ready ? n + 20 : 0; test.done = false; keep(); deal(); scrollTo(0, 0); };
       $("back").onclick = back;
+      examples();
       $("again").onclick = () => { saveNote = ""; begin(); };
       $("missList").innerHTML = missed.map(w => `<li><b lang="zh-CN">${esc(w[0])}</b>${esc(w[1])}<span>${esc(w[2])}</span></li>`).join("");
       $("missed").hidden = !missed.length;
     }
+  }
+
+  // Popup with four example words for the level under the pointer. The examples change each time it opens.
+  function examples() {
+    const box = $("lvs"), tip = $("tip"), odds = {}, any = list => list[Math.floor(Math.random() * list.length)];
+    let shown = null;
+    const hide = () => { if (!shown) return; shown.setAttribute("aria-expanded", "false"); shown = null; tip.hidden = true; };
+    const show = row => {
+      if (shown === row) return;
+      hide(); shown = row; row.setAttribute("aria-expanded", "true");
+      const l = +row.dataset.l, asked = est.cards.filter(a => a.kind === "words" && est.row(a)[3] === l);
+      const rest = odds[l] ||= est.words.untested(l), part = list => list.slice(0, Math.max(10, Math.ceil(list.length / 4)));
+      
+      // Where no word is past even odds, the closest ones stand in, and the note says so.
+      const pick = (fits, order) => any(part(order.filter(fits))) || any(order.slice(0, 10));
+      const likely = pick(x => x[1] >= 0.5, rest), unlikely = pick(x => x[1] < 0.5, [...rest].reverse());
+      const said = known => { const a = any(asked.filter(a => a.known === known)); return a && [a.i]; };
+      const cell = (title, hit, doubt) => {
+        const w = hit && words[hit[0]], p = hit && hit[1], odds = p < 0.01 ? "Under 1" : p > 0.99 ? "Over 99" : Math.round(100 * p);
+        return `<div><p>${title}</p>${w ? `<b lang="zh-CN">${esc(w[0])}</b> ${esc(w[1])}<span>${esc(w[2])}</span>${p === undefined ? "" : `<small>${doubt ? `${doubt}, at ${odds.toString().toLowerCase()}%` : `${odds}% chance you know it`}</small>`}` : `<span>None in this level yet</span>`}</div>`;
+      };
+      tip.innerHTML = cell("A word you confirmed you know", said(true))
+        + cell("A word we suspect you will know", likely, likely && likely[1] < 0.5 ? "Unlikely, but the best bet here" : "")
+        + cell("A word we suspect you don't know", unlikely, unlikely && unlikely[1] >= 0.5 ? "You may know it, but it's the least sure here" : "")
+        + cell("A word you confirmed you don't know", said(false));
+      tip.hidden = false;
+      // Below the bar, or above it when the window ends first.
+      const at = row.getBoundingClientRect(), tall = tip.offsetHeight, up = at.bottom + tall + 8 > innerHeight && at.top > tall + 8;
+      tip.style.top = (up ? row.offsetTop - tall - 4 : row.offsetTop + row.offsetHeight + 4) + "px";
+    };
+    for (const row of box.querySelectorAll(".lv")) {
+      row.onpointerenter = e => { if (e.pointerType === "mouse") show(row); };
+      row.onfocus = () => { if (row.matches(":focus-visible")) show(row); };
+      row.onblur = hide;
+      row.onclick = e => { if (e.pointerType === "mouse") return; shown === row ? hide() : show(row); };
+      row.onkeydown = e => { if (e.key === "Escape") hide(); else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); shown === row ? hide() : show(row); } };
+    }
+    box.onpointerleave = e => { if (e.pointerType === "mouse") hide(); };
+    app.onclick = e => { if (!e.target.closest(".lv")) hide(); };
   }
 
   function drawPast() {

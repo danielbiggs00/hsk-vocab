@@ -110,6 +110,17 @@
       return best;
     }
 
+    /** Words of one level not asked yet, as [index, chance of knowing it], likeliest first. */
+    untested(l) {
+      const live = [];
+      this.post.forEach((p, k) => { if (p > 5e-4) live.push([p, this.grid[k]]); });
+      const all = live.reduce((a, [p]) => a + p, 0), out = [];
+      this.words.forEach((w, i) => {
+        if (w[3] === l && !this.asked.has(i)) out.push([i, live.reduce((a, [p, g]) => a + p * this.chance(i, g), 0) / all]);
+      });
+      return out.sort((a, b) => b[1] - a[1]);
+    }
+
     /** 90% range for the words known in one level, as [low, high]. */
     levelRange(l, size) {
       const logit = p => Math.log(p / (1 - p)), rows = [];
