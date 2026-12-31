@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HSK flashcards</title>
+<meta name="claude:search" content="Flashcards for the 1,992 words of HSK levels 1 to 4, scheduled with spaced repetition like Anki. You read a Chinese word and rate how well you knew it. Once a word is well known, the card turns around: it shows the pinyin and meaning and you write the characters stroke by stroke, first over a silhouette, then from memory. Red page with cream practice paper.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;800&family=Noto+Serif+SC:wght@700&family=Ma+Shan+Zheng&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap">
+<style>
+:root{color-scheme:light dark;--red:light-dark(#b3261e,#6f1510);--deep:light-dark(#8f1c16,#530e0a);--cream:#fff3e0;--soft:#fff3e0d0;--fill:#fff3e01f;--line:#fff3e04d;--paper:light-dark(#fff3e0,#f2e1c8);--ink:#241512;--grid:#b3261e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--red);color:var(--cream);font:16px/1.5 "Noto Sans SC",system-ui,"PingFang SC",sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:var(--fill);cursor:pointer;touch-action:manipulation}
+button:hover{background:#fff3e033}
+:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+.main{background:var(--cream);color:#8f1c16;font-weight:600}.main:hover{background:#fff}
+.link{background:none;padding-inline:8px;text-decoration:underline;text-underline-offset:3px}
+header,main,section{max-width:1040px;margin-inline:auto;padding-inline:max(16px,3vw)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding-block:10px}
+h1{font-size:18px;line-height:1.2;margin:0;font-weight:800;margin-right:auto}
+#left{display:flex;gap:14px;font-size:14px;margin:0}#left b{font-size:16px}
+#note{max-width:1040px;margin:0 auto;padding:0 max(16px,3vw) 8px;font-size:14px;color:var(--soft)}
+.card{display:grid;gap:16px 40px;align-content:start}
+.card.draw .paper{order:2}.card.draw .side{order:1}.card .act{order:3}
+.paper{justify-self:center;width:100%;max-width:400px}
+.cells{display:grid;gap:6px;justify-content:center;grid-template-columns:repeat(var(--n),minmax(0,var(--w)))}
+.cell{position:relative;aspect-ratio:1;background:var(--paper);color:var(--ink);display:grid;place-items:center;container-type:inline-size;border-radius:4px}
+.cell>svg.grid{position:absolute;inset:0;width:100%;height:100%;stroke:var(--grid);fill:none;opacity:.35}
+.cell span{position:relative;font:700 76cqw/1 "Noto Serif SC","Songti SC",serif}
+.hand{position:relative;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.hands{display:flex;flex-wrap:wrap;gap:8px}.hands div{display:flex;background:var(--paper);border-radius:4px}.hands .hand{width:52px;height:52px;stroke-width:8}.fonts{margin-top:4px;display:flex;flex-wrap:wrap;gap:8px}.fonts span{background:var(--paper);color:var(--ink);border-radius:4px;padding:6px 8px;font-size:34px;line-height:1.2;white-space:nowrap}
+.flip{display:block;margin:4px auto 0}
+.pad{width:min(100%,46svh,380px);min-width:min(100%,250px);margin-inline:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.pad>div{position:absolute;inset:0;overflow:hidden;touch-action:none}.pad>div svg{display:block;touch-action:none}
+.tiles{display:flex;gap:6px;justify-content:center;margin-bottom:8px}.tiles .cell{width:44px;opacity:.65}.tiles .cell.on{opacity:1;box-shadow:0 0 0 3px var(--red),0 0 0 5px var(--cream)}
+#say{min-height:24px;margin:8px 0 0;text-align:center;font-size:15px}
+.side{display:flex;flex-direction:column;gap:6px}
+.kind{font-size:14px;color:var(--soft);margin:0}
+.py{font-size:clamp(28px,5vw,44px);line-height:1.15;font-weight:800;margin:0}
+.en{font-size:clamp(19px,2.6vw,24px);line-height:1.35;margin:0;overflow-wrap:break-word}
+.zi{font:700 40px/1.2 "Noto Serif SC","Songti SC",serif;margin:0}
+.ex{margin:8px 0 0;padding:12px 16px;background:var(--fill);border-radius:12px}.ex p{margin:0}.ex .z{font-size:19px;font-weight:600}.ex .e{color:var(--soft)}
+.rel{margin:4px 0 0;font-size:15px;color:var(--soft)}.rel b{color:var(--cream);font-weight:600}
+.act{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.act>.main:only-child{flex:1;max-width:400px}
+.rate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:560px}
+.rate button{padding:6px 2px;line-height:1.25;font-weight:600}.rate button:nth-child(1){background:#fff3e01f}.rate button:nth-child(2){background:#fff3e045}
+.rate button:nth-child(3){background:#ffdfb8;color:#6b130e}.rate button:nth-child(4){background:var(--cream);color:#6b130e}
+.rate .best{box-shadow:0 0 0 2px var(--red),0 0 0 5px var(--cream)}
+.rate small{display:block;font-weight:400;font-size:13px}
+.res{width:100%;text-align:center;margin:0}
+.big{padding-block:12vh;text-align:center;display:grid;gap:12px;justify-items:center}.big h2{font-size:32px;line-height:1.1;margin:0}.big p{margin:0;max-width:46ch}
+#prog{margin-top:36px;background:var(--deep);max-width:none;padding-block:24px 32px}
+#prog>div,footer p{max-width:calc(1040px - 2*max(16px,3vw))}#prog>div{margin:auto}#prog h2{font-size:20px;margin:0 0 12px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 20px;padding:0;list-style:none;font-size:14px}
+.keys b{display:block;font-size:28px;line-height:1.1}.keys li{border-top:6px solid;padding-top:8px}
+.lv{display:grid;grid-template-columns:56px minmax(0,1fr) 84px;gap:12px;align-items:center;margin:8px 0;font-size:15px}.lv span:last-child{text-align:right}
+.bar{display:flex;height:14px;background:var(--fill);border-radius:3px;overflow:hidden}.bar i{display:block}
+footer{background:var(--deep);padding:0 max(16px,3vw) 24px;font-size:13px;color:var(--soft)}footer p{margin:auto}footer a{color:inherit}
+dialog{border:0;border-radius:16px;background:var(--paper);color:var(--ink);width:min(440px,calc(100% - 32px));padding:20px}
+dialog::backdrop{background:#2b0806b0}dialog h2{margin:0 0 8px;font-size:22px}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:52px;border-top:1px solid #24151226}
+dialog select{flex:none;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #24151280;background:#fff;color:var(--ink);font-size:16px}
+fieldset{border:0;padding:0 0 8px;margin:0;display:flex;gap:4px 18px;flex-wrap:wrap}legend{padding:0}fieldset label{border:0;min-height:44px;gap:8px}fieldset input{width:20px;height:20px;accent-color:#b3261e}
+dialog :focus-visible{outline-color:#b3261e}dialog .main{background:#b3261e;color:#fff3e0;width:100%;margin-top:12px}
+@media(max-width:759px){#left{order:9;width:100%}header{padding-block:4px 10px;row-gap:0}.pad{width:min(100%,42svh,380px)}.tiles .cell{width:36px}.act button{padding-inline:12px}.act .rate button{padding-inline:2px}
+ .card.read .act,.card.answered .act{position:sticky;bottom:0;z-index:1;margin-inline:calc(-1*max(16px,3vw));padding:10px max(16px,3vw) 12px;background:var(--red);box-shadow:0 -1px 0 var(--line)}}
+@media(min-width:760px){
+ .card{grid-template-columns:minmax(0,1fr) minmax(0,400px);grid-template-rows:auto 1fr;padding-top:12px}
+ .card .paper,.card.draw .paper{order:0;grid-column:2;grid-row:1/3}.card .side,.card.draw .side{order:0;grid-column:1;grid-row:1}.card .act{grid-column:1;grid-row:2;justify-content:flex-start;align-content:start;margin-top:8px}.res{text-align:left}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>HSK flashcards</h1>
+  <p id="left" aria-label="Left today"></p>
+  <button id="undo" class="link" hidden>Undo</button>
+  <button id="open" class="link">Settings</button>
+  <claude-share></claude-share>
+</header>
+<p id="note" role="status" hidden></p>
+<main id="app"><div class="big"><p>Loading your cards…</p></div></main>
+<section id="prog" hidden><div><h2>Your 1,992 words</h2><ul class="keys" id="keys"></ul><div id="levels"></div></div></section>
+<footer><p>Scheduling by FSRS. Stroke order from <a href="https://github.com/chanind/hanzi-writer">Hanzi Writer</a> and Make Me a Hanzi, based on Arphic fonts (<a href="strokes/ARPHICPL.TXT">licence</a>). <span id="casia" hidden>Handwriting from CASIA-OLHWDB1.1, © Institute of Automation, Chinese Academy of Sciences, for research use (Liu et al., ICDAR 2011).</span></p></footer>
+
+<dialog id="settings" aria-labelledby="sh">
+  <h2 id="sh">Settings</h2>
+  <fieldset id="lvs"><legend>Take new words from</legend></fieldset>
+  <label for="perDay">New words a day <select id="perDay"></select></label>
+  <label for="drawDay">Words to start writing a day <select id="drawDay"></select></label>
+  <label for="know">Start writing a word once I should remember it for <select id="know"></select></label>
+  <label for="traces">Times to trace before writing from memory <select id="traces"></select></label>
+  <label for="ease">Checking of your strokes <select id="ease"></select></label>
+  <label for="hand">Show reviews in real handwriting <select id="hand"></select></label>
+  <button class="main" id="close">Done</button>
+</dialog>
+
+<script src="lib/ts-fsrs-5.4.2.js"></script>
+<script src="lib/hanzi-writer-3.7.3.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
