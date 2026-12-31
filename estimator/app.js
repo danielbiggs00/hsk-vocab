@@ -14,7 +14,21 @@
   function begin() { est.reset(); test = { id: "t" + Date.now(), at: Date.now(), more: 0 }; deal(); }
   function deal() { card = est.next(); open = false; view = "test"; draw(); }
 
+  // A copy of the card flies off while the next word is already showing, so answering never waits on it.
+  function swipe(right) {
+    const card = document.querySelector(".word"); if (!card || !card.animate) return;
+    const box = card.getBoundingClientRect(), copy = card.cloneNode(true), side = right ? 1 : -1;
+    copy.classList.add("gone"); copy.setAttribute("aria-hidden", "true");
+    Object.assign(copy.style, { left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px" });
+    document.body.append(copy);
+    const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    const end = still ? { opacity: 0 } : { opacity: 0, transform: `translateX(${side * Math.min(box.width, 420)}px) rotate(${side * 10}deg)` };
+    const run = copy.animate([{ opacity: 1, transform: "none" }, end], { duration: 260, easing: "ease-out", fill: "forwards" });
+    run.onfinish = run.oncancel = () => copy.remove();
+  }
+
   function reply(known) {
+    swipe(known);
     est.answer(card, known); keep();
     if (test.more ? est.answers.length >= limit() : est.done()) finish(); else deal();
   }
