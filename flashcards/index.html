@@ -45,7 +45,10 @@ h1{font-size:18px;line-height:1.2;margin:0;font-weight:800;margin-right:auto}
 .rel{margin:4px 0 0;font-size:15px;color:var(--soft)}.rel b{color:var(--cream);font-weight:600}
 .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.act>.main:only-child{flex:1;max-width:400px}
 .rate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:560px}
-.rate button{padding:6px 2px;line-height:1.25;font-weight:600}.rate small{display:block;font-weight:400;font-size:13px}
+.rate button{padding:6px 2px;line-height:1.25;font-weight:600}.rate button:nth-child(1){background:#fff3e01f}.rate button:nth-child(2){background:#fff3e045}
+.rate button:nth-child(3){background:#ffdfb8;color:#6b130e}.rate button:nth-child(4){background:var(--cream);color:#6b130e}
+.rate .best{box-shadow:0 0 0 2px var(--red),0 0 0 5px var(--cream)}
+.rate small{display:block;font-weight:400;font-size:13px}
 .res{width:100%;text-align:center;margin:0}
 .big{padding-block:12vh;text-align:center;display:grid;gap:12px;justify-items:center}.big h2{font-size:32px;line-height:1.1;margin:0}.big p{margin:0;max-width:46ch}
 #prog{margin-top:36px;background:var(--deep);max-width:none;padding-block:24px 32px}
@@ -61,7 +64,8 @@ dialog label{display:flex;justify-content:space-between;align-items:center;gap:1
 dialog select{flex:none;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #24151280;background:#fff;color:var(--ink);font-size:16px}
 fieldset{border:0;padding:0 0 8px;margin:0;display:flex;gap:4px 18px;flex-wrap:wrap}legend{padding:0}fieldset label{border:0;min-height:44px;gap:8px}fieldset input{width:20px;height:20px;accent-color:#b3261e}
 dialog :focus-visible{outline-color:#b3261e}dialog .main{background:#b3261e;color:#fff3e0;width:100%;margin-top:12px}
-@media(max-width:759px){#left{order:9;width:100%}header{padding-block:4px 10px;row-gap:0}.pad{width:min(100%,42svh,380px)}.tiles .cell{width:36px}.act button{padding-inline:12px}}
+@media(max-width:759px){#left{order:9;width:100%}header{padding-block:4px 10px;row-gap:0}.pad{width:min(100%,42svh,380px)}.tiles .cell{width:36px}.act button{padding-inline:12px}.act .rate button{padding-inline:2px}
+ .card.read .act,.card.answered .act{position:sticky;bottom:0;z-index:1;margin-inline:calc(-1*max(16px,3vw));padding:10px max(16px,3vw) 12px;background:var(--red);box-shadow:0 -1px 0 var(--line)}}
 @media(min-width:760px){
  .card{grid-template-columns:minmax(0,1fr) minmax(0,400px);grid-template-rows:auto 1fr;padding-top:12px}
  .card .paper,.card.draw .paper{order:0;grid-column:2;grid-row:1/3}.card .side,.card.draw .side{order:0;grid-column:1;grid-row:1}.card .act{grid-column:1;grid-row:2;justify-content:flex-start;align-content:start;margin-top:8px}.res{text-align:left}

@@ -160,6 +160,7 @@ function next() {
   header(); progress();
   if (!cur) return done();
   cur.shown = false;
+  scrollTo(0, 0);
   cur.mode === "read" ? readCard() : drawCard();
   prepareHand();
 }
@@ -184,7 +185,7 @@ $("undo").onclick = () => {
   const { id, before } = undo; undo = null; lastId = null;
   state[id] = before; saveWord(id);
   const w = byId.get(id), s = st(id);
-  stopPad(); clearTimeout(timer);
+  stopPad(); clearTimeout(timer); scrollTo(0, 0);
   cur = { w, shown: false, mode: !s || !s[KNOWN] ? "read" : mustTrace(s) ? "trace" : "memory" };
   header(); progress(); cur.mode === "read" ? readCard() : drawCard(); prepareHand();
 };
@@ -201,13 +202,13 @@ const related = w => [["Synonyms", w[7]], ["Antonyms", w[8]]].filter(x => x[1].l
 // The same word in several people's hands, shown with the answer.
 const samplesRow = w => { const chars = [...w[1]], ws = (cur.writers || []).filter(x => x !== cur.hand).slice(0, chars.length > 2 ? 2 : chars.length > 1 ? 3 : 5);
   return ws.length ? `<p class="rel">Written by other people</p><div class="hands" lang="zh-Hans">${ws.map(x => `<div>${chars.map(c => inkSvg(c, x)).join("")}</div>`).join("")}</div>` : ""; };
-const KEYS = ["Again", "Hard", "Good", "Easy"];
-function rateRow(packed, best) {
+const KEYS = ["Forgot", "Barely", "Knew it", "Easy"];   // FSRS ratings 1 to 4: again, hard, good, easy
+function rateRow(packed, best) {   // best: the suggested rating, if there is one
   const now = new Date(), opts = scheduler.repeat(unpack(packed), now);
   cur.opts = opts;
-  return `<div class="rate">${KEYS.map((k, i) => `<button data-rate="${i + 1}"${i + 1 === best ? ' class="main"' : ""}>${k}<small>${gap(opts[i + 1].card.due - now)}</small></button>`).join("")}</div>`;
+  return `<div class="rate">${KEYS.map((k, i) => `<button data-rate="${i + 1}"${i + 1 === best ? ' class="best"' : ""}>${k}<small>${gap(opts[i + 1].card.due - now)}</small></button>`).join("")}</div>`;
 }
-const focusMain = () => app.querySelector(".act .main")?.focus({ preventScroll: true });
+const focusMain = () => app.querySelector(".act .main, .act .best")?.focus({ preventScroll: true });
 
 function readCard() {
   const { w, shown } = cur, s = st(w[0]), chars = [...w[1]], n = chars.length;
@@ -215,7 +216,7 @@ function readCard() {
     <div class="paper"><div class="cells" lang="zh-Hans" style="--n:${n === 4 ? 2 : n};--w:${n === 1 ? "min(38svh,300px)" : "min(30svh,196px)"}">${chars.map(c => `<div class="cell">${GRID}${cur.hand ? inkSvg(c, cur.hand) : `<span>${esc(c)}</span>`}</div>`).join("")}</div>${cur.hand || cur.print ? `<button class="link flip" data-do="flip">${cur.hand ? "Show in print" : "Show handwritten"}</button>` : ""}</div>
     <div class="side"><p class="kind">HSK ${w[4]}, ${s ? "review" : "new word"}</p>
       ${shown ? `<p class="py">${esc(w[2])}</p><p class="en">${esc(w[3])}</p>${example(w)}${related(w)}${samplesRow(w)}` : `<p class="en">How do you say it, and what does it mean?</p>`}</div>
-    <div class="act">${shown ? rateRow(s?.[READ], 3) : `<button class="main" data-do="show">Show answer</button>`}</div></div>`;
+    <div class="act">${shown ? rateRow(s?.[READ]) : `<button class="main" data-do="show">Show answer</button>`}</div></div>`;
   focusMain();
 }
 function rateRead(g) {
@@ -290,7 +291,8 @@ function finish() {
       (cur.gaveUp ? (rateRow(s[WRITE], 1), `<button class="main" data-rate="1">Continue</button>`) : rateRow(s[WRITE], best));
   }
   focusMain();
-  if (innerWidth < 760) $("act").scrollIntoView({ block: "nearest" });
+  app.querySelector(".card").classList.add("answered");   // the buttons stay in view at the bottom of a phone
+  scrollTo(0, 0);
 }
 // Tracing is not recall, so it runs on fixed gaps of 1, 2, then 3 days. FSRS takes over at the first writing from memory.
 function traceResult(s, now) {
@@ -356,7 +358,7 @@ document.addEventListener("keydown", e => {
   if ($("settings").open || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   const b = /^[1-4]$/.test(e.key) && app.querySelector(`[data-rate="${e.key}"]`);
   if (b) b.click();
-  else if (e.key === " " && !e.target.closest("button")) { const m = app.querySelector(".act .main"); if (m) { e.preventDefault(); m.click(); } }
+  else if (e.key === " " && !e.target.closest("button")) { const m = app.querySelector(".act .main, .act .best, .act [data-rate='3']"); if (m) { e.preventDefault(); m.click(); } }
   else if (e.key === "u" && undo) $("undo").click();
 });
 addEventListener("resize", () => { const p = $("pad"); if (writer && p) { const size = p.clientWidth; writer.updateDimensions({ width: size, height: size, padding: size * .06 }); } });
