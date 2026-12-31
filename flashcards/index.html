@@ -30,6 +30,8 @@ h1{font-size:18px;line-height:1.2;margin:0;font-weight:800;margin-right:auto}
 .cell{position:relative;aspect-ratio:1;background:var(--paper);color:var(--ink);display:grid;place-items:center;container-type:inline-size;border-radius:4px}
 .cell>svg.grid{position:absolute;inset:0;width:100%;height:100%;stroke:var(--grid);fill:none;opacity:.35}
 .cell span{position:relative;font:700 76cqw/1 "Noto Serif SC","Songti SC",serif}
+.hand{position:relative;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.hands{display:flex;flex-wrap:wrap;gap:8px}.hands div{display:flex;background:var(--paper);border-radius:4px}.hands .hand{width:52px;height:52px;stroke-width:8}.flip{display:block;margin:4px auto 0}
 .pad{width:min(100%,46svh,380px);min-width:min(100%,250px);margin-inline:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
 .pad>div{position:absolute;inset:0;overflow:hidden;touch-action:none}.pad>div svg{display:block;touch-action:none}
 .tiles{display:flex;gap:6px;justify-content:center;margin-bottom:8px}.tiles .cell{width:44px;opacity:.65}.tiles .cell.on{opacity:1;box-shadow:0 0 0 3px var(--red),0 0 0 5px var(--cream)}
@@ -78,7 +80,7 @@ dialog :focus-visible{outline-color:#b3261e}dialog .main{background:#b3261e;colo
 <p id="note" role="status" hidden></p>
 <main id="app"><div class="big"><p>Loading your cards…</p></div></main>
 <section id="prog" hidden><div><h2>Your 1,992 words</h2><ul class="keys" id="keys"></ul><div id="levels"></div></div></section>
-<footer><p>Scheduling by FSRS. Stroke order from <a href="https://github.com/chanind/hanzi-writer">Hanzi Writer</a> and Make Me a Hanzi, based on Arphic fonts (<a href="strokes/ARPHICPL.TXT">licence</a>).</p></footer>
+<footer><p>Scheduling by FSRS. Stroke order from <a href="https://github.com/chanind/hanzi-writer">Hanzi Writer</a> and Make Me a Hanzi, based on Arphic fonts (<a href="strokes/ARPHICPL.TXT">licence</a>). <span id="casia" hidden>Handwriting from CASIA-OLHWDB1.1, © Institute of Automation, Chinese Academy of Sciences, for research use (Liu et al., ICDAR 2011).</span></p></footer>
 
 <dialog id="settings" aria-labelledby="sh">
   <h2 id="sh">Settings</h2>
@@ -87,6 +89,8 @@ dialog :focus-visible{outline-color:#b3261e}dialog .main{background:#b3261e;colo
   <label for="drawDay">Words to start writing a day <select id="drawDay"></select></label>
   <label for="know">Start writing a word once I should remember it for <select id="know"></select></label>
   <label for="traces">Times to trace before writing from memory <select id="traces"></select></label>
+  <label for="ease">Checking of your strokes <select id="ease"></select></label>
+  <label for="hand">Show reviews in real handwriting <select id="hand"></select></label>
   <button class="main" id="close">Done</button>
 </dialog>
 

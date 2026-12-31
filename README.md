@@ -22,3 +22,7 @@ Fetch a batch from `https://raw.githubusercontent.com/danielbiggs00/hsk-vocab/ma
 - If a new word uses a character without stroke data, unpack the `hanzi-writer-data` npm package and pass its folder: `python build_flashcards.py path/to/package`.
 
 `flashcards/strokes/*.json` is hanzi-writer-data 2.0.1 regrouped into files of 50 characters on 2026-12-31. It derives from Arphic fonts under the Arphic Public License, see `flashcards/strokes/ARPHICPL.TXT`.
+
+### Handwriting samples
+
+The published page can also show words in real handwriting, from the CASIA-OLHWDB pen data. That data is for academic research by whoever downloads it and is not in this repository: `flashcards/hand/` is ignored by git, and a page that includes it should stay private. To build it, download `Pot1.1Test.zip` from the [CASIA download page](https://nlpr.ia.ac.cn/databases/handwriting/Download.html) and run `python build_handwriting.py Pot1.1Test.zip`. Without it the page works the same, in print only.

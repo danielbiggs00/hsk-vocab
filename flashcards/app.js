@@ -14,6 +14,17 @@ const strokes = async ch => {
   try { return (await (strokeFiles[n] ??= getJSON("strokes/" + n + ".json")))[ch]; }
   catch (e) { delete strokeFiles[n]; throw e; }
 };
+// Real handwriting, if this copy of the page has it: hand/<n>.json = {character: {writer: strokes}}, 0-255, y down.
+const handFiles = {}, hands = new Map();
+const loadHands = chars => Promise.all(chars.map(async ch => {
+  const n = chunkOf.get(ch), f = await (handFiles[n] ??= getJSON("hand/" + n + ".json").catch(() => ({})));
+  hands.set(ch, f[ch] || {});
+  if (f[ch]) $("casia").hidden = false;
+}));
+// Writers who have every character of the word, so that a word is in one hand.
+const writersOf = chars => Object.keys(hands.get(chars[0]) || {}).filter(w => chars.every(c => hands.get(c)?.[w]));
+const inkPath = p => { let d = `M${+p[0]} ${+p[1]}`; if (p.length < 4) return d + "h.1"; for (let i = 2; i < p.length - 2; i += 2) d += `Q${+p[i]} ${+p[i + 1]} ${(p[i] + p[i + 2]) / 2} ${(p[i + 1] + p[i + 3]) / 2}`; return d + `L${+p[p.length - 2]} ${+p[p.length - 1]}`; };
+const inkSvg = (ch, w) => `<svg class="hand" viewBox="0 0 256 256" role="img" aria-label="${esc(ch)}, handwritten"><path d="${hands.get(ch)[w].map(inkPath).join("")}"/></svg>`;
 
 /* ---------- Progress ----------
    One array per word, always replaced whole:
@@ -21,7 +32,7 @@ const strokes = async ch => {
    Traces done is RETRACE when a forgotten word must be traced once more.
    Times are ms. A card is an FSRS card packed by pack(). An empty array means a word not started. */
 const STARTED = 0, READ = 1, KNOWN = 2, WSTART = 3, TRACES = 4, TDUE = 5, WRITE = 6, SEEN = 7, RETRACE = -1;
-const DEFAULTS = { levels: [1, 2, 3, 4], perDay: 10, drawDay: 5, know: 7, traces: 3 };
+const DEFAULTS = { levels: [1, 2, 3, 4], perDay: 10, drawDay: 5, know: 7, traces: 3, hand: 1, ease: 1.4 };
 let state = {}, settings = { ...DEFAULTS };
 const st = id => (state[id]?.length ? state[id] : null);
 
@@ -150,6 +161,17 @@ function next() {
   if (!cur) return done();
   cur.shown = false;
   cur.mode === "read" ? readCard() : drawCard();
+  prepareHand();
+}
+// Reviews show the word in a random person's handwriting. New words stay in print, so you learn the standard shape first.
+async function prepareHand() {
+  const c = cur, chars = [...c.w[1]];
+  if (!settings.hand) return;
+  await loadHands(chars);
+  if (c !== cur || c.shown || c.finished) return;
+  const all = writersOf(chars);
+  c.writers = all.sort(() => Math.random() - .5);
+  if (c.mode === "read" && st(c.w[0]) && all.length) { c.hand = all[0]; readCard(); }
 }
 function commit(change) {
   const id = cur.w[0], before = state[id] || [], s = before.length ? [...before] : [0, null, 0, 0, 0, 0, null, 0], now = Date.now();
@@ -164,7 +186,7 @@ $("undo").onclick = () => {
   const w = byId.get(id), s = st(id);
   stopPad(); clearTimeout(timer);
   cur = { w, shown: false, mode: !s || !s[KNOWN] ? "read" : mustTrace(s) ? "trace" : "memory" };
-  header(); progress(); cur.mode === "read" ? readCard() : drawCard();
+  header(); progress(); cur.mode === "read" ? readCard() : drawCard(); prepareHand();
 };
 
 /* ---------- Drawing the cards ---------- */
@@ -176,6 +198,9 @@ const example = (w, hide) => {
   return `<div class="ex">${z ? `<p class="z" lang="zh-Hans">${esc(z)}</p>` : ""}<p class="e">${esc(w[6])}</p></div>`;
 };
 const related = w => [["Synonyms", w[7]], ["Antonyms", w[8]]].filter(x => x[1].length).map(([l, x]) => `<p class="rel">${l} <b lang="zh-Hans">${esc(x.join(" · "))}</b></p>`).join("");
+// The same word in several people's hands, shown with the answer.
+const samplesRow = w => { const chars = [...w[1]], ws = (cur.writers || []).filter(x => x !== cur.hand).slice(0, chars.length > 2 ? 2 : chars.length > 1 ? 3 : 5);
+  return ws.length ? `<p class="rel">Written by other people</p><div class="hands" lang="zh-Hans">${ws.map(x => `<div>${chars.map(c => inkSvg(c, x)).join("")}</div>`).join("")}</div>` : ""; };
 const KEYS = ["Again", "Hard", "Good", "Easy"];
 function rateRow(packed, best) {
   const now = new Date(), opts = scheduler.repeat(unpack(packed), now);
@@ -187,9 +212,9 @@ const focusMain = () => app.querySelector(".act .main")?.focus({ preventScroll: 
 function readCard() {
   const { w, shown } = cur, s = st(w[0]), chars = [...w[1]], n = chars.length;
   app.innerHTML = `<div class="card read">
-    <div class="paper"><div class="cells" lang="zh-Hans" style="--n:${n === 4 ? 2 : n};--w:${n === 1 ? "min(38svh,300px)" : "min(30svh,196px)"}">${chars.map(c => `<div class="cell">${GRID}<span>${esc(c)}</span></div>`).join("")}</div></div>
+    <div class="paper"><div class="cells" lang="zh-Hans" style="--n:${n === 4 ? 2 : n};--w:${n === 1 ? "min(38svh,300px)" : "min(30svh,196px)"}">${chars.map(c => `<div class="cell">${GRID}${cur.hand ? inkSvg(c, cur.hand) : `<span>${esc(c)}</span>`}</div>`).join("")}</div>${cur.hand || cur.print ? `<button class="link flip" data-do="flip">${cur.hand ? "Show in print" : "Show handwritten"}</button>` : ""}</div>
     <div class="side"><p class="kind">HSK ${w[4]}, ${s ? "review" : "new word"}</p>
-      ${shown ? `<p class="py">${esc(w[2])}</p><p class="en">${esc(w[3])}</p>${example(w)}${related(w)}` : `<p class="en">How do you say it, and what does it mean?</p>`}</div>
+      ${shown ? `<p class="py">${esc(w[2])}</p><p class="en">${esc(w[3])}</p>${example(w)}${related(w)}${samplesRow(w)}` : `<p class="en">How do you say it, and what does it mean?</p>`}</div>
     <div class="act">${shown ? rateRow(s?.[READ], 3) : `<button class="main" data-do="show">Show answer</button>`}</div></div>`;
   focusMain();
 }
@@ -239,6 +264,7 @@ async function startChar(animate) {
   const where = c.chars.length > 1 ? ` in character ${c.at + 1} of ${c.chars.length}` : "";
   say(outline ? `Trace it in order: ${n} stroke${n > 1 ? "s" : ""}${where}.` : `Write it from memory${c.chars.length > 1 ? `: character ${c.at + 1} of ${c.chars.length}` : ""}.`);
   writer.quiz({
+    leniency: settings.ease,   // 1.4: against real pen strokes (CASIA), far fewer right strokes refused than at 1, and wrong ones still are
     showHintAfterMisses: outline ? 1 : 3,
     onMistake: d => { c.missed.add(c.at + ":" + d.strokeNum);
       say(d.isBackwards ? `Stroke ${d.strokeNum + 1} goes the other way.` : outline ? `Not yet. Follow stroke ${d.strokeNum + 1}, shown in red.` : `That isn't stroke ${d.strokeNum + 1}. Try again.`); },
@@ -252,7 +278,7 @@ async function startChar(animate) {
 }
 function finish() {
   const { w, mode } = cur, s = st(w[0]); cur.finished = true;
-  $("more").innerHTML = `<p class="zi" lang="zh-Hans">${esc(w[1])}</p>${example(w)}${related(w)}`;
+  $("more").innerHTML = `<p class="zi" lang="zh-Hans">${esc(w[1])}</p>${example(w)}${related(w)}${samplesRow(w)}`;
   if (mode === "trace") {
     const t = traceResult(s, Date.now());
     say(""); $("act").innerHTML = `<p class="res">${t.lapsed ? "Traced. Next you write it from memory again, in 10 minutes." : t.done >= settings.traces ? `Traced ${t.done} of ${settings.traces}. Next time, from memory, ${days(t.wait)}.` : `Traced ${t.done} of ${settings.traces}. You trace it again ${days(t.wait)}.`}</p><button class="main" data-do="traced">Continue</button>`;
@@ -315,6 +341,7 @@ function progress() {
 /* ---------- Input ---------- */
 const actions = {
   show() { cur.shown = true; readCard(); },
+  flip() { if (cur.hand) { cur.print = cur.hand; cur.hand = null; } else { cur.hand = cur.print; cur.print = null; } readCard(); },
   order: () => startChar(true), restart: () => startChar(), reload: drawCard,
   skip() { lastId = cur.w[0]; next(); },
   give() { cur.gaveUp = true; const b = app.querySelector("[data-do=give]"); b.dataset.do = "order"; b.textContent = "Show stroke order"; startChar(true); },
@@ -336,7 +363,7 @@ addEventListener("resize", () => { const p = $("pad"); if (writer && p) { const 
 document.addEventListener("visibilitychange", () => { if (!document.hidden && words.length && !cur && ready) next(); });
 
 const PICK = { perDay: [[0, "0"], [5, "5"], [10, "10"], [20, "20"], [30, "30"], [50, "50"], [100, "100"]], drawDay: [[0, "0"], [3, "3"], [5, "5"], [10, "10"], [20, "20"], [50, "50"]],
-  know: [[7, "1 week"], [14, "2 weeks"], [21, "3 weeks"], [30, "1 month"]], traces: [[1, "1"], [2, "2"], [3, "3"], [5, "5"], [8, "8"]] };
+  know: [[7, "1 week"], [14, "2 weeks"], [21, "3 weeks"], [30, "1 month"]], traces: [[1, "1"], [2, "2"], [3, "3"], [5, "5"], [8, "8"]], hand: [[1, "Yes"], [0, "No"]], ease: [[1, "Strict"], [1.4, "Normal"], [1.8, "Relaxed"]] };
 $("open").onclick = () => {
   $("lvs").innerHTML = `<legend>Take new words from</legend>` + [1, 2, 3, 4].map(l => `<label for="l${l}"><input type="checkbox" id="l${l}" value="${l}"${settings.levels.includes(l) ? " checked" : ""}>HSK ${l}</label>`).join("");
   for (const k in PICK) $(k).innerHTML = PICK[k].map(([v, t]) => `<option value="${v}"${settings[k] === v ? " selected" : ""}>${t}</option>`).join("");
