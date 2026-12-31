@@ -2,10 +2,9 @@
   const $ = id => document.getElementById(id), app = $("app");
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const DRAFT = "hsk-word-estimator-draft"; // {id, at, more, answers: [[hanzi, 1|0]]}
-  const GRID = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M1 1h98v98H1zM50 1v98M1 50h98" vector-effect="non-scaling-stroke"/></svg>';
   let est, words, at, view = "load", card = -1, open = false, test = null, store = null, past = [], saveNote = "";
 
-  const paper = hanzi => { const cs = [...hanzi]; return `<div class="cells" style="--n:${cs.length}" lang="zh-CN">${cs.map(c => `<div class="cell">${GRID}<span>${esc(c)}</span></div>`).join("")}</div>`; };
+  const paper = hanzi => `<div class="word" style="--n:${[...hanzi].length}" lang="zh-CN"><span>${esc(hanzi)}</span></div>`;
   const num = n => n.toLocaleString("en-US");
   const near = n => n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 50) * 50;
   const limit = () => 60 + test.more * 20;
