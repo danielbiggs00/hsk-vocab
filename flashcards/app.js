@@ -167,6 +167,7 @@ function next() {
 // Reviews show the word in a random person's handwriting. New words stay in print, so you learn the standard shape first.
 async function prepareHand() {
   const c = cur, chars = [...c.w[1]];
+  loadFonts(c.w);
   if (!settings.hand) return;
   await loadHands(chars);
   if (c !== cur || c.shown || c.finished) return;
@@ -199,6 +200,10 @@ const example = (w, hide) => {
   return `<div class="ex">${z ? `<p class="z" lang="zh-Hans">${esc(z)}</p>` : ""}<p class="e">${esc(w[6])}</p></div>`;
 };
 const related = w => [["Synonyms", w[7]], ["Antonyms", w[8]]].filter(x => x[1].length).map(([l, x]) => `<p class="rel">${l} <b lang="zh-Hans">${esc(x.join(" · "))}</b></p>`).join("");
+// The same word in other typefaces, shown with the answer. The card itself uses Noto Serif SC.
+const FONTS = ["Noto Sans SC", "ZCOOL XiaoWei", "Ma Shan Zheng", "ZCOOL QingKe HuangYou"];
+const fontsRow = w => `<div class="fonts" role="group" aria-label="In other fonts" lang="zh-Hans">${FONTS.map(f => `<span title="${f}" style="font-family:'${f}','Noto Serif SC',serif">${esc(w[1])}</span>`).join("")}</div>`;
+const loadFonts = w => { for (const f of FONTS) document.fonts?.load(`34px "${f}"`, w[1]).catch(() => {}); };   // ready before the answer is
 // The same word in several people's hands, shown with the answer.
 const samplesRow = w => { const chars = [...w[1]], ws = (cur.writers || []).filter(x => x !== cur.hand).slice(0, chars.length > 2 ? 2 : chars.length > 1 ? 3 : 5);
   return ws.length ? `<p class="rel">Written by other people</p><div class="hands" lang="zh-Hans">${ws.map(x => `<div>${chars.map(c => inkSvg(c, x)).join("")}</div>`).join("")}</div>` : ""; };
@@ -215,7 +220,7 @@ function readCard() {
   app.innerHTML = `<div class="card read">
     <div class="paper"><div class="cells" lang="zh-Hans" style="--n:${n === 4 ? 2 : n};--w:${n === 1 ? "min(38svh,300px)" : "min(30svh,196px)"}">${chars.map(c => `<div class="cell">${GRID}${cur.hand ? inkSvg(c, cur.hand) : `<span>${esc(c)}</span>`}</div>`).join("")}</div>${cur.hand || cur.print ? `<button class="link flip" data-do="flip">${cur.hand ? "Show in print" : "Show handwritten"}</button>` : ""}</div>
     <div class="side"><p class="kind">HSK ${w[4]}, ${s ? "review" : "new word"}</p>
-      ${shown ? `<p class="py">${esc(w[2])}</p><p class="en">${esc(w[3])}</p>${example(w)}${related(w)}${samplesRow(w)}` : `<p class="en">How do you say it, and what does it mean?</p>`}</div>
+      ${shown ? `<p class="py">${esc(w[2])}</p><p class="en">${esc(w[3])}</p>${fontsRow(w)}${example(w)}${samplesRow(w)}${related(w)}` : `<p class="en">How do you say it, and what does it mean?</p>`}</div>
     <div class="act">${shown ? rateRow(s?.[READ]) : `<button class="main" data-do="show">Show answer</button>`}</div></div>`;
   focusMain();
 }
@@ -279,7 +284,7 @@ async function startChar(animate) {
 }
 function finish() {
   const { w, mode } = cur, s = st(w[0]); cur.finished = true;
-  $("more").innerHTML = `<p class="zi" lang="zh-Hans">${esc(w[1])}</p>${example(w)}${related(w)}${samplesRow(w)}`;
+  $("more").innerHTML = `<p class="zi" lang="zh-Hans">${esc(w[1])}</p>${fontsRow(w)}${example(w)}${samplesRow(w)}${related(w)}`;
   if (mode === "trace") {
     const t = traceResult(s, Date.now());
     say(""); $("act").innerHTML = `<p class="res">${t.lapsed ? "Traced. Next you write it from memory again, in 10 minutes." : t.done >= settings.traces ? `Traced ${t.done} of ${settings.traces}. Next time, from memory, ${days(t.wait)}.` : `Traced ${t.done} of ${settings.traces}. You trace it again ${days(t.wait)}.`}</p><button class="main" data-do="traced">Continue</button>`;

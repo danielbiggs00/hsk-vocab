@@ -5,7 +5,7 @@
 <title>HSK flashcards</title>
 <meta name="claude:search" content="Flashcards for the 1,992 words of HSK levels 1 to 4, scheduled with spaced repetition like Anki. You read a Chinese word and rate how well you knew it. Once a word is well known, the card turns around: it shows the pinyin and meaning and you write the characters stroke by stroke, first over a silhouette, then from memory. Red page with cream practice paper.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;800&family=Noto+Serif+SC:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;800&family=Noto+Serif+SC:wght@700&family=Ma+Shan+Zheng&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap">
 <style>
 :root{color-scheme:light dark;--red:light-dark(#b3261e,#6f1510);--deep:light-dark(#8f1c16,#530e0a);--cream:#fff3e0;--soft:#fff3e0d0;--fill:#fff3e01f;--line:#fff3e04d;--paper:light-dark(#fff3e0,#f2e1c8);--ink:#241512;--grid:#b3261e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -31,7 +31,8 @@ h1{font-size:18px;line-height:1.2;margin:0;font-weight:800;margin-right:auto}
 .cell>svg.grid{position:absolute;inset:0;width:100%;height:100%;stroke:var(--grid);fill:none;opacity:.35}
 .cell span{position:relative;font:700 76cqw/1 "Noto Serif SC","Songti SC",serif}
 .hand{position:relative;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
-.hands{display:flex;flex-wrap:wrap;gap:8px}.hands div{display:flex;background:var(--paper);border-radius:4px}.hands .hand{width:52px;height:52px;stroke-width:8}.flip{display:block;margin:4px auto 0}
+.hands{display:flex;flex-wrap:wrap;gap:8px}.hands div{display:flex;background:var(--paper);border-radius:4px}.hands .hand{width:52px;height:52px;stroke-width:8}.fonts{margin-top:4px;display:flex;flex-wrap:wrap;gap:8px}.fonts span{background:var(--paper);color:var(--ink);border-radius:4px;padding:6px 8px;font-size:34px;line-height:1.2;white-space:nowrap}
+.flip{display:block;margin:4px auto 0}
 .pad{width:min(100%,46svh,380px);min-width:min(100%,250px);margin-inline:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
 .pad>div{position:absolute;inset:0;overflow:hidden;touch-action:none}.pad>div svg{display:block;touch-action:none}
 .tiles{display:flex;gap:6px;justify-content:center;margin-bottom:8px}.tiles .cell{width:44px;opacity:.65}.tiles .cell.on{opacity:1;box-shadow:0 0 0 3px var(--red),0 0 0 5px var(--cream)}
