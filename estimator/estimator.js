@@ -11,6 +11,7 @@
  */
 (function (root) {
   const REACH = [], MIX = [0, 0.25, 0.5, 0.75, 1], EDGE = [1, 1.8, 3, 5, 9, 16];
+  const STRAY = 0.4; // how far one level may stray from the curve; set so simulated 90% ranges per level hold about 90%
   const TRUST = 0.6; // count each answer as 60% of one, since no learner fits the curve exactly
   for (let x = 3.2; x < 10.6; x += 0.12) REACH.push(x);
   const TOP = 0.985, LOW = 0.0005; // even known-level words get missed; odd rare words are known
@@ -37,9 +38,10 @@
       for (const reach of REACH) for (const mix of MIX) for (const edge of EDGE) this.grid.push({ reach, mix, edge });
       // Expected words known, per level, for each combination.
       this.total = new Float64Array(this.grid.length);
+      this.spread = []; // variance of those counts, since each word is still a coin toss
       this.perLevel = this.grid.map((g, k) => {
-        const out = new Float64Array(this.levels + 1);
-        for (let w = 0; w < n; w++) out[words[w][3]] += this.chance(w, g);
+        const out = new Float64Array(this.levels + 1), v = this.spread[k] = new Float64Array(this.levels + 1);
+        for (let w = 0; w < n; w++) { const p = this.chance(w, g), l = words[w][3]; out[l] += p; v[l] += p * (1 - p); }
         this.total[k] = out.reduce((a, b) => a + b, 0);
         return out;
       });
@@ -108,8 +110,32 @@
       return best;
     }
 
-    /** {words, low, high, levels: [{level, known, size}], mix}; low..high holds the total with 90% belief. */
-    result() {
+    /** 90% range for the words known in one level, as [low, high]. */
+    levelRange(l, size) {
+      const logit = p => Math.log(p / (1 - p)), rows = [];
+      this.post.forEach((p, k) => {
+        if (p < 1e-6) return;
+        const f = Math.min(0.9999, Math.max(0.0001, this.perLevel[k][l] / size)), odds = size * f * (1 - f);
+        // Three doubts: which curve is right (the rows), luck word by word, and the level straying from any curve.
+        rows.push([p, logit(f), 1.702 / Math.sqrt(this.spread[k][l] / (odds * odds) + STRAY * STRAY)]);
+      });
+      const at = q => {
+        let lo = -12, hi = 12;
+        for (let i = 0; i < 24; i++) {
+          const x = (lo + hi) / 2;
+          let below = 0;
+          for (const [p, m, s] of rows) below += p / (1 + Math.exp(-s * (x - m)));
+          if (below < q) lo = x; else hi = x;
+        }
+        return 1 / (1 + Math.exp(-lo));
+      };
+      // The curves never quite reach none or all of a level, so let the range do it.
+      const low = at(0.05), high = at(0.95);
+      return [low < 0.004 ? 0 : low * size, high > 0.985 ? size : high * size];
+    }
+
+    /** {words, low, high, levels: [{level, known, low, high, size}], mix}; each low..high is a 90% range. */
+    result(withLevels = true) {
       const order = [...this.post.keys()].sort((a, b) => this.total[a] - this.total[b]);
       const at = q => { let s = 0; for (const k of order) if ((s += this.post[k]) >= q) return this.total[k]; return this.total[order[order.length - 1]]; };
       let mean = 0, mix = 0;
@@ -121,7 +147,10 @@
       const size = new Array(this.levels + 1).fill(0);
       for (const w of this.words) size[w[3]]++;
       const levels = [];
-      for (let l = 1; l <= this.levels; l++) levels.push({ level: l, known: lv[l], size: size[l] });
+      if (withLevels) for (let l = 1; l <= this.levels; l++) {
+        const [low, high] = this.levelRange(l, size[l]);
+        levels.push({ level: l, known: lv[l], low, high, size: size[l] });
+      }
       return { words: mean, low: at(0.05), high: at(0.95), levels, mix };
     }
 
@@ -129,7 +158,7 @@
     done(min = 25, max = 60) {
       const n = this.answers.length;
       if (n < min) return false;
-      const r = this.result();
+      const r = this.result(false);
       return n >= max || (r.high - r.low) / 2 <= Math.max(25, 0.12 * r.words);
     }
   }

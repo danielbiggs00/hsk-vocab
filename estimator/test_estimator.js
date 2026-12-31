@@ -20,18 +20,20 @@ const makers = {
 };
 // Hanzi known: those in the words known. The "hanzi first" learner also knows hanzi of words not yet known.
 const hanzi = knows => { const s = new Set(); words.forEach((w, i) => { if (knows(i)) for (const c of w[0]) s.add(c); }); if (knows.need) { const top = Math.max(...[...s].map(c => knows.need[c])); for (const c in knows.need) if (knows.need[c] <= top) s.add(c); } return s; };
-console.log("learner | true words | median estimate | median error | 90% of runs within | range held truth | cards || hanzi: true | median estimate | median error | 90% within | range held truth");
+console.log("learner | true words | median estimate | median error | 90% of runs within | range held truth | cards || hanzi: true | median estimate | median error | 90% within | range held truth || per level 1 to 7-9: range held truth (its average width)");
 const only = process.argv[3];
 for (const [name, make] of Object.entries(makers).filter((_, i) => only === undefined || i === +only)) for (const n of [50, 200, 500, 1000, 2000, 5000]) {
-  const e = [], err = [], ht = [], he = [], herr = []; let hit = 0, cards = 0, hhit = 0;
+  const e = [], err = [], ht = [], he = [], herr = []; let hit = 0, cards = 0, hhit = 0; const lhit = Array(8).fill(0), width = Array(8).fill(0);
   for (let r = 0; r < runs; r++) {
     const knows = make(n), known = hanzi(knows); est.reset();
     while (!est.done()) { const c = est.next(); if (c) est.answer(c, c.kind === "words" ? knows(c.i) : known.has(est.text(c))); }
     const q = est.words.result(); e.push(q.words); err.push(Math.abs(q.words - n) / n); cards += est.cards.length;
     if (q.low <= n && n <= q.high) hit++;
+    const real = Array(8).fill(0); words.forEach((w, i) => { if (knows(i)) real[w[3]]++; });
+    for (const l of q.levels) { if (Math.round(l.low) <= real[l.level] && real[l.level] <= Math.round(l.high)) lhit[l.level]++; width[l.level] += (l.high - l.low) / l.size / runs; }
     const h = hanziList.filter(x => known.has(x[0])).length, c = est.hanzi.result();
     ht.push(h); he.push(c.words); herr.push(Math.abs(c.words - h) / h); if (c.low <= h && h <= c.high) hhit++;
   }
   const at = (a, q) => a.sort((x, y) => x - y)[Math.floor(q * (a.length - 1))], pc = x => Math.round(100 * x) + "%";
-  console.log([name, n, Math.round(at(e, .5)), pc(at(err, .5)), pc(at(err, .9)), pc(hit / runs), Math.round(cards / runs)].join(" | ") + " || " + [at(ht, .5), Math.round(at(he, .5)), pc(at(herr, .5)), pc(at(herr, .9)), pc(hhit / runs)].join(" | "));
+  console.log([name, n, Math.round(at(e, .5)), pc(at(err, .5)), pc(at(err, .9)), pc(hit / runs), Math.round(cards / runs)].join(" | ") + " || " + [at(ht, .5), Math.round(at(he, .5)), pc(at(herr, .5)), pc(at(herr, .9)), pc(hhit / runs)].join(" | ") + " || " + lhit.slice(1).map((x, i) => pc(x / runs) + " (" + pc(width[i + 1]) + ")").join(" "));
 }

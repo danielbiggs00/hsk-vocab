@@ -79,7 +79,7 @@
         <p style="margin:16px 0 20px">Based on ${n} cards. ${order}</p>
         <div class="acts"><button class="main" id="more">${ready ? "Answer 20 more to sharpen it" : "Estimate my hanzi too"}</button><button id="again">New test</button><button id="back" class="link">Undo last answer</button></div>
         <p id="saved" role="status" style="margin-top:12px;font-size:15px">${esc(saveNote)}</p></div>
-        <div><h2>Estimated words known, by HSK level</h2>${r.levels.map(l => `<div class="lv"><span>${l.level === 7 ? "7–9" : l.level}</span><div class="bar"><i style="width:${100 * l.known / l.size}%"></i></div><span>${num(Math.round(l.known))} of ${num(l.size)}</span></div>`).join("")}</div></div>`;
+        <div><h2>Estimated words known, by HSK level</h2>${r.levels.map(l => `<div class="lv"><span>${l.level === 7 ? "7–9" : l.level}</span><div class="bar"><i style="width:${100 * l.known / l.size}%"></i><b style="left:${100 * l.low / l.size}%;width:${100 * (l.high - l.low) / l.size}%"></b></div><span>${num(Math.round(l.known))} of ${num(l.size)}<small>${num(Math.round(l.low))} to ${num(Math.round(l.high))}</small></span></div>`).join("")}<p class="key">The line on each bar is the likely range. The true number should fall inside it about 9 times in 10.</p></div></div>`;
       $("more").onclick = () => { test.until = ready ? n + 20 : 0; test.done = false; keep(); deal(); scrollTo(0, 0); };
       $("back").onclick = back;
       $("again").onclick = () => { saveNote = ""; begin(); };
