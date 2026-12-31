@@ -125,21 +125,6 @@
       return { words: mean, low: at(0.05), high: at(0.95), levels, mix };
     }
 
-    /** Expected number of different characters met in the words known. */
-    characters() {
-      const uses = new Map();
-      this.words.forEach((w, i) => { for (const c of new Set(w[0])) if (/\p{Script=Han}/u.test(c)) (uses.get(c) || uses.set(c, []).get(c)).push(i); });
-      const top = [...this.post.keys()].sort((a, b) => this.post[b] - this.post[a]).slice(0, 60);
-      let sum = 0, weight = 0;
-      for (const k of top) {
-        const p = this.words.map((_, i) => 1 - this.chance(i, this.grid[k]));
-        let n = 0;
-        for (const list of uses.values()) { let none = 1; for (const i of list) none *= p[i]; n += 1 - none; }
-        sum += this.post[k] * n; weight += this.post[k];
-      }
-      return { known: sum / weight, of: uses.size };
-    }
-
     /** Stop once the 90% range is within 12% of the estimate (or 25 words) either way. */
     done(min = 25, max = 60) {
       const n = this.answers.length;
@@ -148,6 +133,64 @@
       return n >= max || (r.high - r.low) / 2 <= Math.max(25, 0.12 * r.words);
     }
   }
+
+  /** One test that estimates words and single hanzi together, about one hanzi card for every two words. */
+  class Session {
+    constructor(words, hanzi, random) {
+      this.words = new Estimator(words, random);
+      this.hanzi = new Estimator(hanzi, random);
+      this.reset();
+    }
+
+    reset() { this.words.reset(); this.hanzi.reset(); this.log = []; } // log: {kind, i, known, auto}
+    get cards() { return this.log.filter(a => !a.auto); }
+    text(a) { return this[a.kind].words[a.i][0]; }
+    row(a) { return this[a.kind].words[a.i]; }
+    get wordsDone() { return this.words.done(25, 60); }
+    get hanziDone() { return this.hanzi.done(15, 30); }
+    done() { return this.wordsDone && this.hanziDone; }
+
+    answer(card, known, auto = false) {
+      this.log.push({ kind: card.kind, i: card.i, known, auto });
+      this[card.kind].answer(card.i, known);
+    }
+
+    /** What earlier cards already say about this one: true, false, or undefined if it must be asked. */
+    _implied(card) {
+      const t = this.text(card);
+      for (const a of this.log) {
+        if (this.text(a) === t) return a.known;
+        // Knowing a word means knowing its hanzi. Missing a word says nothing about them.
+        if (card.kind === "hanzi" && a.kind === "words" && a.known && this.text(a).includes(t)) return true;
+      }
+    }
+
+    /** The next card to show. Anything already answered by an earlier card is filled in without asking. */
+    next() {
+      for (;;) {
+        const w = this.words.answers.length, h = this.hanzi.answers.length;
+        let kind = h * 2 < w ? "hanzi" : "words";
+        if (this.wordsDone !== this.hanziDone) kind = this.wordsDone ? "hanzi" : this.hanziDone ? "words" : kind;
+        const card = { kind, i: this[kind].next() }, known = this._implied(card);
+        if (known === undefined) return card;
+        this.answer(card, known, true);
+        if (this.done()) return null;
+      }
+    }
+
+    /** Takes back the last card and whatever was filled in after it. Returns {kind, i, known} or null. */
+    undo() {
+      let last = null;
+      while (this.log.length && !last) {
+        const a = this.log.pop();
+        this[a.kind].undo();
+        if (!a.auto) last = a;
+      }
+      return last;
+    }
+  }
+
   root.Estimator = Estimator;
-  if (typeof module !== "undefined") module.exports = Estimator;
+  root.Session = Session;
+  if (typeof module !== "undefined") module.exports = { Estimator, Session };
 })(typeof self !== "undefined" ? self : globalThis);

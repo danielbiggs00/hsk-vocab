@@ -1,18 +1,23 @@
 {
   const $ = id => document.getElementById(id), app = $("app");
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const DRAFT = "hsk-word-estimator-draft"; // {id, at, more, answers: [[hanzi, 1|0]]}
-  let est, words, at, view = "load", card = -1, open = false, test = null, store = null, past = [], saveNote = "";
+  const DRAFT = "hsk-word-estimator-draft"; // {id, at, until, done, answers: [[text, 1|0, "w"|"h", auto]]}, before hanzi cards [[text, 1|0]]
+  let est, words, hanzi, view = "load", card = null, open = false, test = null, store = null, past = [], saveNote = "";
 
   const paper = hanzi => `<div class="word" style="--n:${[...hanzi].length}" lang="zh-CN"><span>${esc(hanzi)}</span></div>`;
   const num = n => n.toLocaleString("en-US");
   const near = n => n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 50) * 50;
-  const limit = () => 60 + test.more * 20;
+  const hanziReady = () => est.hanzi.answers.length >= 8;
+  const pack = () => est.log.map(a => [est.text(a), a.known ? 1 : 0, a.kind[0], a.auto ? 1 : 0]);
 
-  const keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ ...test, answers: est.answers.map(([w, k]) => [words[w][0], k ? 1 : 0]) })); } catch {} };
+  const keep = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ ...test, answers: pack() })); } catch {} };
 
-  function begin() { est.reset(); test = { id: "t" + Date.now(), at: Date.now(), more: 0 }; deal(); }
-  function deal() { card = est.next(); open = false; view = "test"; draw(); }
+  function begin() { est.reset(); test = { id: "t" + Date.now(), at: Date.now(), until: 0, done: false }; deal(); }
+  function deal() {
+    card = est.next(); open = false; // null: the last cards were filled in from earlier answers
+    if (!card) { if (!test.until) return finish(); while (!(card = est.next())); }
+    view = "test"; draw();
+  }
 
   // A copy of the card flies off while the next word is already showing, so answering never waits on it.
   function swipe(right) {
@@ -30,50 +35,52 @@
   function reply(known) {
     swipe(known);
     est.answer(card, known); keep();
-    if (test.more ? est.answers.length >= limit() : est.done()) finish(); else deal();
+    if (test.until ? est.cards.length >= test.until : est.done()) finish(); else deal();
   }
-  function finish() { view = "result"; draw(); save(); scrollTo(0, 0); }
+  function finish() { view = "result"; test.done = true; keep(); draw(); save(); scrollTo(0, 0); }
 
   function peek() { open = !open; draw(); }
 
   // Takes back the last answer; press again to go further back. Also works from the result.
   function back() {
-    const last = est.answers[est.answers.length - 1]; if (!last) return;
-    card = est.undo(); open = false; view = "test"; keep(); draw();
-    const word = document.querySelector(".word"), side = last[1] ? 1 : -1;
+    const last = est.undo(); if (!last) return;
+    card = last; open = false; view = "test"; test.done = false; keep(); draw();
+    const word = document.querySelector(".word"), side = last.known ? 1 : -1;
     if (word.animate && !matchMedia("(prefers-reduced-motion:reduce)").matches)
       word.animate([{ opacity: 0, transform: `translateX(${side * 160}px) rotate(${side * 6}deg)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
   }
 
   function draw() {
-    const n = est.answers.length, testing = view === "test";
+    const n = est.cards.length, testing = view === "test";
     $("count").textContent = testing ? `Card ${n + 1}` : "";
     $("finish").hidden = !testing || n < 15;
     $("missed").hidden = view !== "result";
     $("history").hidden = testing || !past.length;
     if (view === "start") {
-      app.innerHTML = `<div class="start">${paper("朋友")}<h2>How many words do you know?</h2>
-        <p>You will see one word at a time. Say whether you know it, and show the definition first if you are not sure. Most tests take 30 to 60 cards.</p>
+      app.innerHTML = `<div class="start">${paper("朋友")}<h2>How many words and hanzi do you know?</h2>
+        <p>You will see whole words, with some single hanzi mixed in. Say whether you know each one, and show the definition first if you are not sure. Most tests take 60 to 90 cards.</p>
         <button class="main" id="go">Start the test</button><p>On a keyboard: right arrow for yes, left arrow for no, space for the definition, Q to go back.</p></div>`;
       $("go").onclick = begin;
     } else if (testing) {
-      const w = words[card], last = n ? est.answers[n - 1] : null, l = last && words[last[0]];
+      const w = est.row(card), last = est.cards[n - 1], l = last && est.row(last), solo = card.kind === "hanzi";
       app.innerHTML = `<div class="test">${paper(w[0])}
-        <div class="back" aria-live="polite">${open ? `<p class="py">${esc(w[1])}</p><p class="en">${esc(w[2])}</p>` : `<p class="en">Do you know this word?</p>`}</div>
+        <div class="back" aria-live="polite">${open ? `<p class="py">${esc(w[1])}</p><p class="en">${esc(w[2])}</p>` : `<p class="en">${solo ? "Do you recognize this <strong>single hanzi</strong>?" : "Do you know this word?"}</p>`}</div>
         <div class="three"><button id="no">No</button><button id="peek" aria-expanded="${open}">${open ? "Hide" : "Show"} definition<kbd>Space</kbd></button><button id="yes" class="main">Yes</button></div>
-        ${l ? `<button id="back" class="prev"><span>Last word: <b lang="zh-CN">${esc(l[0])}</b> ${esc(l[1])}, ${esc(l[2])}</span><u>Undo “${last[1] ? "Yes" : "No"}”</u><kbd>Q</kbd></button>` : `<div class="prev"></div>`}</div>`;
+        ${l ? `<button id="back" class="prev"><span>Last ${last.kind === "hanzi" ? "hanzi" : "word"}: <b lang="zh-CN">${esc(l[0])}</b> ${esc(l[1])}, ${esc(l[2])}</span><u>Undo “${last.known ? "Yes" : "No"}”</u><kbd>Q</kbd></button>` : `<div class="prev"></div>`}</div>`;
       $("no").onclick = () => reply(false); $("yes").onclick = () => reply(true); $("peek").onclick = peek;
       if (l) $("back").onclick = back;
     } else if (view === "result") {
-      const r = est.result(), c = est.characters(), missed = est.answers.filter(a => !a[1]).map(a => words[a[0]]);
+      const r = est.words.result(), c = est.hanzi.result(), ready = hanziReady();
+      const seen = new Set(), missed = est.cards.filter(a => !a.known).map(a => est.row(a)).filter(w => !seen.has(w[0]) && seen.add(w[0]));
+      const figure = (q, unit, of) => `<div><p class="num">${num(near(q.words))}</p><p class="unit">${unit}</p><p>Most likely between ${num(near(q.low))} and ${num(near(q.high))}, out of ${num(of)}</p></div>`;
       const order = r.mix > 0.7 ? "What you know follows HSK order more than everyday frequency." : r.mix < 0.3 ? "What you know follows everyday frequency more than HSK order." : "";
-      app.innerHTML = `<div class="res"><div><p>You know about</p><p class="num">${num(near(r.words))}</p>
-        <p class="lead">of the ${num(words.length)} HSK words, most likely between ${num(near(r.low))} and ${num(near(r.high))}. Those words use about ${num(near(c.known))} different characters.</p>
-        <p style="margin:12px 0 20px">Based on ${n} cards. ${order}</p>
-        <div class="acts"><button class="main" id="more">Answer 20 more to sharpen it</button><button id="again">New test</button><button id="back" class="link">Undo last answer</button></div>
+      app.innerHTML = `<div class="res"><div><p>You know about</p>
+        <div class="figs">${figure(r, "HSK words", words.length)}${ready ? figure(c, "hanzi", hanzi.length) : `<div><p class="unit">Hanzi not measured yet</p><p>This takes 15 to 30 more cards.</p></div>`}</div>
+        <p style="margin:16px 0 20px">Based on ${n} cards. ${order}</p>
+        <div class="acts"><button class="main" id="more">${ready ? "Answer 20 more to sharpen it" : "Estimate my hanzi too"}</button><button id="again">New test</button><button id="back" class="link">Undo last answer</button></div>
         <p id="saved" role="status" style="margin-top:12px;font-size:15px">${esc(saveNote)}</p></div>
         <div><h2>Estimated words known, by HSK level</h2>${r.levels.map(l => `<div class="lv"><span>${l.level === 7 ? "7–9" : l.level}</span><div class="bar"><i style="width:${100 * l.known / l.size}%"></i></div><span>${num(Math.round(l.known))} of ${num(l.size)}</span></div>`).join("")}</div></div>`;
-      $("more").onclick = () => { test.more = Math.ceil((n + 20 - 60) / 20 * 100) / 100; keep(); deal(); scrollTo(0, 0); };
+      $("more").onclick = () => { test.until = ready ? n + 20 : 0; test.done = false; keep(); deal(); scrollTo(0, 0); };
       $("back").onclick = back;
       $("again").onclick = () => { saveNote = ""; begin(); };
       $("missList").innerHTML = missed.map(w => `<li><b lang="zh-CN">${esc(w[0])}</b>${esc(w[1])}<span>${esc(w[2])}</span></li>`).join("");
@@ -82,7 +89,7 @@
   }
 
   function drawPast() {
-    $("pastList").innerHTML = past.map(p => `<li><b>${num(near(+p.words))}</b><span>${num(near(+p.low))} to ${num(near(+p.high))}, from ${num(+p.cards)} cards on ${esc(new Date(+p.at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }))}</span><button class="link" data-id="${esc(p.id)}">Remove</button></li>`).join("");
+    $("pastList").innerHTML = past.map(p => `<li><b>${num(near(+p.words))} words${p.hanzi ? `, ${num(near(+p.hanzi))} hanzi` : ""}</b><span>${num(near(+p.low))} to ${num(near(+p.high))} words${p.hanzi ? ` and ${num(near(+p.hanziLow))} to ${num(near(+p.hanziHigh))} hanzi` : ""}, from ${num(+p.cards)} cards on ${esc(new Date(+p.at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }))}</span><button class="link" data-id="${esc(p.id)}">Remove</button></li>`).join("");
     $("history").hidden = view === "test" || !past.length;
   }
   $("pastList").onclick = async e => {
@@ -96,9 +103,9 @@
   async function save() {
     const say = t => { saveNote = t; if ($("saved")) $("saved").textContent = t; };
     if (!store) return say("This result is kept on this device only, because saving is not available here.");
-    const r = est.result(), id = test.id;
-    const doc = { at: test.at, words: Math.round(r.words), low: Math.round(r.low), high: Math.round(r.high), characters: Math.round(est.characters().known),
-      cards: est.answers.length, levels: r.levels.map(l => Math.round(l.known)), answers: JSON.stringify(est.answers.map(([w, k]) => [words[w][0], k ? 1 : 0])) };
+    const r = est.words.result(), c = est.hanzi.result(), id = test.id;
+    const doc = { at: test.at, words: Math.round(r.words), low: Math.round(r.low), high: Math.round(r.high), ...(hanziReady() ? { hanzi: Math.round(c.words), hanziLow: Math.round(c.low), hanziHigh: Math.round(c.high) } : {}),
+      cards: est.cards.length, levels: r.levels.map(l => Math.round(l.known)), answers: JSON.stringify(pack()) };
     say("Saving…");
     try {
       await store.db.doc(`${store.path}/${id}`).set(doc);
@@ -131,16 +138,17 @@
 
   (async () => {
     try {
-      const res = await fetch("words.json"); if (!res.ok) throw 0;
-      words = await res.json();
+      [words, hanzi] = await Promise.all(["words.json", "hanzi.json"].map(async f => { const res = await fetch(f); if (!res.ok) throw 0; return res.json(); }));
     } catch { $("load").textContent = "The word list did not load. Reload the page to try again."; return; }
     await new Promise(r => setTimeout(r, 30));
-    est = new Estimator(words); at = new Map(words.map((w, i) => [w[0], i]));
+    est = new Session(words, hanzi);
+    const find = list => new Map(list.map((w, i) => [w[0], i])), at = { w: find(words), h: find(hanzi) };
     let d = null; try { d = JSON.parse(localStorage.getItem(DRAFT)); } catch {}
     if (d && Array.isArray(d.answers) && d.answers.length) {
-      test = { id: d.id, at: d.at, more: d.more || 0 };
-      for (const [h, k] of d.answers) if (at.has(h)) est.answer(at.get(h), !!k);
-      if (test.more ? est.answers.length >= limit() : est.done()) { view = "result"; draw(); } else deal();
+      test = { id: d.id, at: d.at, until: d.until || 0, done: false };
+      for (const [t, k, kind = "w", auto] of d.answers) if (at[kind].has(t)) est.answer({ kind: kind === "h" ? "hanzi" : "words", i: at[kind].get(t) }, !!k, !!auto);
+      test.done = d.done ?? est.wordsDone; // drafts from before hanzi cards have no "done"
+      if (test.done) { view = "result"; draw(); } else deal();
     } else { view = "start"; draw(); }
     connect();
   })();

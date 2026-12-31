@@ -1,4 +1,4 @@
-"""Build words.json for the vocabulary estimator.
+"""Build words.json and hanzi.json for the vocabulary estimator.
 
 Usage: python build_words.py <pleco-export.xml> <large_zh.msgpack.gz> <cedict.json>
 
@@ -7,9 +7,11 @@ Usage: python build_words.py <pleco-export.xml> <large_zh.msgpack.gz> <cedict.js
 - cedict.json: from the npm package cedict-json (CC-CEDICT, CC BY-SA 4.0).
 
 Each output row: [hanzi, pinyin, meaning, level 1-7 (7 = levels 7-9), frequency].
+hanzi.json has the same columns for each different hanzi in those words: its level is that of the
+first word using it, and its frequency counts every word in wordfreq that contains it.
 Frequency is on the Zipf scale x 100: 600 = once per thousand words, 300 = once per million.
 """
-import collections, csv, gzip, html, json, os, re, statistics, sys
+import collections, csv, gzip, html, json, math, os, re, statistics, sys
 import msgpack
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -104,7 +106,30 @@ for hw, w in words.items():
     g = gloss(hw, w["p"])
     if not g: missing_d.append(hw)
     rows.append([hw, " / ".join(dict.fromkeys(marks(p) for p in w["p"])), g, w["l"], f])
-with open(os.path.join(HERE, "words.json"), "w", encoding="utf8") as f:
-    f.write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in rows) + "\n]\n")
+
+
+def save(name, rows):
+    with open(os.path.join(HERE, name), "w", encoding="utf8") as f:
+        f.write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in rows) + "\n]\n")
+
+
+save("words.json", rows)
+total = collections.Counter()
+for w, z in freq.items():
+    for c in set(w): total[c] += 10 ** (z / 100)
+level = {}
+for hw, _, _, lv, _ in rows:
+    for c in hw:
+        if "\u3400" <= c <= "\u9fff": level[c] = min(lv, level.get(c, 9))
+own, hanzi = {r[0]: r for r in rows}, []
+for c, lv in level.items():
+    if c in own: p, g = own[c][1:3]
+    else:
+        prons = list(dict.fromkeys(e["pinyin"] for e in ced[c] if not e["pinyin"][0].isupper())) or [e["pinyin"] for e in ced[c]][:1]
+        p, g = " / ".join(marks(x) for x in prons), gloss(c, prons)
+    hanzi.append([c, p, g, lv, round(100 * math.log10(total[c])) if total[c] else 100])
+hanzi.sort(key=lambda r: (r[3], -r[4]))
+save("hanzi.json", hanzi)
+print(len(hanzi), "hanzi; no pinyin or meaning:", [h[0] for h in hanzi if not h[1] or not h[2]])
 print(len(rows), "words; no frequency, level median used:", len(missing_f), missing_f)
 print("no meaning:", len(missing_d), missing_d[:80])
