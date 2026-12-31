@@ -109,8 +109,8 @@
         return `<div><p>${title}</p>${w ? `<b lang="zh-CN">${esc(w[0])}</b> ${esc(w[1])}<span>${esc(w[2])}</span>${p === undefined ? "" : `<small>${doubt ? `${doubt}, at ${odds.toString().toLowerCase()}%` : `${odds}% chance you know it`}</small>`}` : `<span>None in this level yet</span>`}</div>`;
       };
       tip.innerHTML = cell("Confirmed Known", said(true))
-        + cell("Probably know", likely, likely && likely[1] < 0.5 ? "Unlikely, but the best bet here" : "")
-        + cell("Probably unknown", unlikely, unlikely && unlikely[1] >= 0.5 ? "You may know it, but it's the least sure here" : "")
+        + cell("Probably Know", likely, likely && likely[1] < 0.5 ? "Unlikely, but the best bet here" : "")
+        + cell("Probably Unknown", unlikely, unlikely && unlikely[1] >= 0.5 ? "You may know it, but it's the least sure here" : "")
         + cell("Confirmed Unknown", said(false));
       tip.hidden = false;
       // Below the bar, or above it when the window ends first.
